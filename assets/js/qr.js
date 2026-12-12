@@ -335,14 +335,19 @@ function buildSolidTriangles() {
   const triangles = [];
   const point = (x, y, z) => [x * module, y * module, z];
 
-  // Cara inferior orientada hacia fuera (-Z), para que el renderizador pueda
-  // descartar correctamente las caras que quedan detrás del modelo.
-  addQuad(triangles,
-    point(0, 0, 0),
-    point(gridSize, 0, 0),
-    point(gridSize, gridSize, 0),
-    point(0, gridSize, 0)
-  );
+  // Base teselada módulo a módulo. Así las aristas de la cara inferior
+  // coinciden con las paredes laterales y el STL queda cerrado/manifold.
+  for (let y = 0; y < gridSize; y++) {
+    for (let x = 0; x < gridSize; x++) {
+      addQuad(
+        triangles,
+        point(x, y, 0),
+        point(x + 1, y, 0),
+        point(x + 1, y + 1, 0),
+        point(x, y + 1, 0)
+      );
+    }
+  }
 
   for (let y = 0; y < gridSize; y++) {
     for (let x = 0; x < gridSize; x++) {
