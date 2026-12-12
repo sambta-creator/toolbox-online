@@ -381,6 +381,209 @@ function rotatePoint(point, mesh) {
   return [rotatedX, rotatedY, depthZ];
 }
 
+let webglRenderer = null;
+
+function compileWebGLShader(gl, type, source) {
+  const shader = gl.createShader(type);
+  if (!shader) throw new Error("No se pudo crear el shader WebGL.");
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const message = gl.getShaderInfoLog(shader) || "Error compilando shader.";
+    gl.deleteShader(shader);
+    throw new Error(message);
+  }
+  return shader;
+}
+
+function createWebGLRenderer(canvas) {
+  const gl = canvas.getContext("webgl", {
+    alpha: true,
+    antialias: true,
+    depth: true,
+    powerPreference: "high-performance",
+    preserveDrawingBuffer: false
+  }) || canvas.getContext("experimental-webgl");
+
+  if (!gl) return null;
+
+  const vertexSource = `
+    attribute vec3 aPosition;
+    attribute vec3 aNormal;
+    attribute vec3 aColor;
+    uniform float uYaw;
+    uniform float uPitch;
+    uniform float uDistance;
+    uniform float uFocalX;
+    uniform float uFocalY;
+    uniform float uNear;
+    uniform float uFar;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+
+    void main() {
+      float cy = cos(uYaw);
+      float sy = sin(uYaw);
+      float cp = cos(uPitch);
+      float sp = sin(uPitch);
+
+      float rx = aPosition.x * cy + aPosition.z * sy;
+      float rz = -aPosition.x * sy + aPosition.z * cy;
+      float ry = aPosition.y * cp - rz * sp;
+      float depthZ = aPosition.y * sp + rz * cp;
+      float cameraW = uDistance - depthZ;
+      float depthA = (uFar + uNear) / (uFar - uNear);
+      float depthB = (2.0 * uFar * uNear) / (uFar - uNear);
+
+      gl_Position = vec4(rx * uFocalX, ry * uFocalY, depthA * cameraW - depthB, cameraW);
+
+      float normalX = aNormal.x * cy + aNormal.z * sy;
+      float normalZ = -aNormal.x * sy + aNormal.z * cy;
+      float normalY = aNormal.y * cp - normalZ * sp;
+      float normalDepth = aNormal.y * sp + normalZ * cp;
+      vNormal = vec3(normalX, normalY, normalDepth);
+      vColor = aColor;
+    }
+  `;
+
+  const fragmentSource = `
+    precision mediump float;
+    varying vec3 vNormal;
+    varying vec3 vColor;
+    void main() {
+      vec3 normal = normalize(vNormal);
+      vec3 lightDirection = normalize(vec3(-0.35, 0.65, 0.95));
+      float diffuse = max(dot(normal, lightDirection), 0.0);
+      float light = 0.66 + 0.34 * diffuse;
+      gl_FragColor = vec4(vColor * light, 1.0);
+    }
+  `;
+
+  try {
+    const vertexShader = compileWebGLShader(gl, gl.VERTEX_SHADER, vertexSource);
+    const fragmentShader = compileWebGLShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
+    const program = gl.createProgram();
+    if (!program) throw new Error("No se pudo crear el programa WebGL.");
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    gl.deleteShader(vertexShader);
+    gl.deleteShader(fragmentShader);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || "Error enlazando el programa WebGL.");
+    }
+
+    const renderer = {
+      gl,
+      program,
+      positionBuffer: gl.createBuffer(),
+      normalBuffer: gl.createBuffer(),
+      colorBuffer: gl.createBuffer(),
+      mesh: null,
+      vertexCount: 0,
+      attributes: {
+        position: gl.getAttribLocation(program, "aPosition"),
+        normal: gl.getAttribLocation(program, "aNormal"),
+        color: gl.getAttribLocation(program, "aColor")
+      },
+      uniforms: {
+        yaw: gl.getUniformLocation(program, "uYaw"),
+        pitch: gl.getUniformLocation(program, "uPitch"),
+        distance: gl.getUniformLocation(program, "uDistance"),
+        focalX: gl.getUniformLocation(program, "uFocalX"),
+        focalY: gl.getUniformLocation(program, "uFocalY"),
+        near: gl.getUniformLocation(program, "uNear"),
+        far: gl.getUniformLocation(program, "uFar")
+      }
+    };
+    if (!renderer.positionBuffer || !renderer.normalBuffer || !renderer.colorBuffer) {
+      throw new Error("No se pudieron reservar los buffers gráficos.");
+    }
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.frontFace(gl.CCW);
+    gl.clearColor(0, 0, 0, 0);
+
+    canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      stopAnimationLoop();
+      webglRenderer = null;
+      setStatus("La vista 3D perdió el contexto gráfico. Recuperando el renderizado…", true);
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      webglRenderer = null;
+      render3D();
+      if (autoRotateEnabled) startAnimationLoop();
+    });
+    return renderer;
+  } catch (error) {
+    console.error("QR WebGL:", error);
+    return null;
+  }
+}
+
+function uploadWebGLMesh(mesh) {
+  if (!webglRenderer || !mesh) return;
+  const { gl } = webglRenderer;
+  const triangles = mesh.triangles;
+  const positions = new Float32Array(triangles.length * 9);
+  const normals = new Float32Array(triangles.length * 9);
+  const colors = new Float32Array(triangles.length * 9);
+  let offset = 0;
+
+  // Y se invierte una sola vez para llevar el sistema de coordenadas de la
+  // cuadrícula QR (origen arriba) al sistema 3D estándar (Y hacia arriba).
+  const toModelPoint = (point) => [
+    point[0] - mesh.width / 2,
+    mesh.height / 2 - point[1],
+    point[2] - mesh.totalHeight / 2
+  ];
+
+  const colorForFace = (normal, averageZ) => {
+    if (normal[2] > .7) {
+      return averageZ > mesh.base + mesh.raised * .55
+        ? [0.149, 0.208, 0.176]
+        : [0.961, 0.953, 0.918];
+    }
+    if (normal[2] < -.7) return [0.31, 0.37, 0.28];
+    return [0.443, 0.51, 0.40];
+  };
+
+  for (const triangle of triangles) {
+    const a = toModelPoint(triangle[0]);
+    const b = toModelPoint(triangle[1]);
+    const c = toModelPoint(triangle[2]);
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    const normal = [nx / length, ny / length, nz / length];
+    const averageZ = (a[2] + b[2] + c[2]) / 3;
+    const color = colorForFace(normal, averageZ);
+
+    for (const point of [a, b, c]) {
+      positions.set(point, offset);
+      normals.set(normal, offset);
+      colors.set(color, offset);
+      offset += 3;
+    }
+  }
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, webglRenderer.positionBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, webglRenderer.normalBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, normals, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, webglRenderer.colorBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, colors, gl.STATIC_DRAW);
+  webglRenderer.mesh = mesh;
+  webglRenderer.vertexCount = positions.length / 3;
+}
+
 function render3D() {
   if (!has3DOutput() || !currentMatrix.length) return;
   if (!meshCache) meshCache = buildSolidTriangles();
@@ -389,75 +592,52 @@ function render3D() {
   const rect = canvas.getBoundingClientRect();
   const width = Math.max(260, rect.width || 420);
   const height = Math.max(220, rect.height || 330);
-  // Evita sobrecargar el repintado en pantallas de alta densidad.
-  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.75, window.devicePixelRatio || 1);
 
   if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
   }
 
-  const context = canvas.getContext("2d", { alpha: true });
-  if (!context) return;
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  context.clearRect(0, 0, width, height);
+  if (!webglRenderer) {
+    webglRenderer = createWebGLRenderer(canvas);
+    if (!webglRenderer) {
+      setStatus("Tu navegador no pudo iniciar la aceleración gráfica WebGL. El QR y el archivo STL siguen disponibles.", true);
+      return;
+    }
+  }
+
+  const renderer = webglRenderer;
+  const { gl } = renderer;
+  if (renderer.mesh !== meshCache) uploadWebGLMesh(meshCache);
+
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(renderer.program);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, renderer.positionBuffer);
+  gl.enableVertexAttribArray(renderer.attributes.position);
+  gl.vertexAttribPointer(renderer.attributes.position, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, renderer.normalBuffer);
+  gl.enableVertexAttribArray(renderer.attributes.normal);
+  gl.vertexAttribPointer(renderer.attributes.normal, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, renderer.colorBuffer);
+  gl.enableVertexAttribArray(renderer.attributes.color);
+  gl.vertexAttribPointer(renderer.attributes.color, 3, gl.FLOAT, false, 0, 0);
 
   const distance = Math.max(meshCache.width, meshCache.height) * 2.55 + meshCache.totalHeight * 3;
   const focal = Math.min(width, height) * 1.35;
-  const centerX = width / 2;
-  const centerY = height * .49;
-  const transformed = [];
+  const near = 0.1;
+  const far = distance + Math.max(meshCache.width, meshCache.height) * 4 + 50;
 
-  // Solo se proyectan caras visibles. El render anterior pintaba también las
-  // caras posteriores y las ordenaba como si fueran visibles, produciendo
-  // parches grises y "capas" al girar el QR.
-  for (const triangle of meshCache.triangles) {
-    const points = [
-      rotatePoint(triangle[0], meshCache),
-      rotatePoint(triangle[1], meshCache),
-      rotatePoint(triangle[2], meshCache)
-    ];
-    const [a, b, c] = points;
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy;
-    const ny = uz * vx - ux * vz;
-    const nz = ux * vy - uy * vx;
-    const normalLength = Math.hypot(nx, ny, nz) || 1;
-    const normalZ = nz / normalLength;
-
-    // La cámara mira desde +Z: se descartan caras traseras y caras de canto.
-    if (normalZ <= 0.0001) continue;
-
-    const averageDepth = (a[2] + b[2] + c[2]) / 3;
-    const modelZ = (triangle[0][2] + triangle[1][2] + triangle[2][2]) / 3;
-    const projected = points.map((point) => {
-      const perspective = focal / (distance - point[2]);
-      return [centerX + point[0] * perspective, centerY - point[1] * perspective];
-    });
-
-    transformed.push({ projected, depth: averageDepth, normalZ, modelZ });
-  }
-
-  // Painter's algorithm: primero lo más alejado y al final lo más cercano.
-  transformed.sort((a, b) => a.depth - b.depth);
-
-  for (const face of transformed) {
-    let fill;
-    if (face.normalZ > .72) {
-      fill = face.modelZ > meshCache.base + meshCache.raised * .55 ? "#26352d" : "#f5f3ea";
-    } else {
-      fill = face.modelZ > meshCache.base * .5 ? "#718268" : "#56664f";
-    }
-
-    context.beginPath();
-    context.moveTo(face.projected[0][0], face.projected[0][1]);
-    context.lineTo(face.projected[1][0], face.projected[1][1]);
-    context.lineTo(face.projected[2][0], face.projected[2][1]);
-    context.closePath();
-    context.fillStyle = fill;
-    context.fill();
-  }
+  gl.uniform1f(renderer.uniforms.yaw, yaw);
+  gl.uniform1f(renderer.uniforms.pitch, pitch);
+  gl.uniform1f(renderer.uniforms.distance, distance);
+  gl.uniform1f(renderer.uniforms.focalX, (2 * focal) / width);
+  gl.uniform1f(renderer.uniforms.focalY, (2 * focal) / height);
+  gl.uniform1f(renderer.uniforms.near, near);
+  gl.uniform1f(renderer.uniforms.far, far);
+  gl.drawArrays(gl.TRIANGLES, 0, renderer.vertexCount);
 }
 
 function startAnimationLoop() {
@@ -469,20 +649,15 @@ function startAnimationLoop() {
       animationFrame = 0;
       return;
     }
-
     if (!lastFrameTime) lastFrameTime = time;
     const elapsed = time - lastFrameTime;
-    if (elapsed >= 33) {
-      lastFrameTime = time;
-      if (!dragging) {
-        // Velocidad basada en tiempo, no en cantidad de fotogramas.
-        yaw += Math.min(elapsed, 66) * 0.00016;
-        render3D();
-      }
+    lastFrameTime = time;
+    if (!dragging) {
+      yaw += Math.min(elapsed, 50) * 0.00032;
+      render3D();
     }
     animationFrame = window.requestAnimationFrame(animate);
   };
-
   animationFrame = window.requestAnimationFrame(animate);
 }
 
@@ -510,7 +685,9 @@ function downloadStl() {
 
   let offset = 84;
   for (const triangle of triangles) {
-    const [a,b,c] = triangle;
+    // Corrige el eje Y al mismo sistema espacial usado por el render 3D.
+    const toStlPoint = (point) => [point[0], meshCache.height - point[1], point[2]];
+    const [a,b,c] = triangle.map(toStlPoint);
     const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
     const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
     const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
