@@ -16,11 +16,23 @@ let animationFrame = 0;
 let lastFrameTime = 0;
 
 function normalizeUrl(value) {
-  const raw = value.trim();
+  let raw = String(value ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
   if (!raw) return null;
+
+  // Permite pegar dominios con o sin protocolo (por ejemplo, www.ejemplo.com).
+  // Solo se aceptan direcciones web HTTP/HTTPS, que son las que puede abrir un QR.
+  const scheme = raw.match(/^([a-z][a-z0-9+.-]*):/i);
+  if (scheme) {
+    if (!["http", "https"].includes(scheme[1].toLowerCase())) return null;
+  } else {
+    raw = raw.startsWith("//") ? "https:" + raw : "https://" + raw;
+  }
+
   try {
     const url = new URL(raw);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+    if (!["http:", "https:"].includes(url.protocol) || !url.hostname) return null;
+    if (/\s/.test(url.hostname)) return null;
+    return url.href;
   } catch {
     return null;
   }
@@ -161,7 +173,9 @@ function updateModeLabels() {
 function updatePreview() {
   const normalized = normalizeUrl(urlInput.value);
   const hasInput = urlInput.value.trim().length > 0;
-  $("urlField").classList.toggle("invalid", hasInput && !normalized);
+  const urlField = $("urlField");
+  urlField.classList.toggle("invalid", hasInput && !normalized);
+  urlInput.setAttribute("aria-invalid", String(hasInput && !normalized));
   currentUrl = normalized || "";
 
   if (!normalized) {
@@ -181,7 +195,7 @@ function updatePreview() {
     $("downloadStl").disabled = true;
     $("copyUrl").disabled = true;
 
-    if (hasInput) setStatus("La dirección no es válida. Utiliza una URL completa que comience con https:// o http://.", true);
+    if (hasInput) setStatus("La dirección no parece una URL web válida. Escribe un dominio como ejemplo.com o una dirección https://.", true);
     else setStatus("Esperando una dirección web.");
     return;
   }
@@ -200,6 +214,9 @@ function updatePreview() {
       Array.from({ length: count }, (_, col) => qr.isDark(row, col))
     );
 
+    // La URL quedó validada y el QR se generó: limpiar cualquier aviso rojo anterior.
+    $("urlField").classList.remove("invalid");
+    urlInput.setAttribute("aria-invalid", "false");
     $("emptyPreview").classList.add("hidden");
     $("destinationSummary").textContent = new URL(normalized).hostname;
     $("qrResolution").textContent = `${count} × ${count}`;
@@ -239,7 +256,7 @@ function updatePreview() {
     $("downloadPng").disabled = true;
     $("downloadSvg").disabled = true;
     $("downloadStl").disabled = true;
-    setStatus("No se pudo generar el QR. Revisa el enlace e inténtalo de nuevo.", true);
+    setStatus("No se pudo generar el código QR. Comprueba el contenido del enlace e inténtalo de nuevo.", true);
   }
 }
 
