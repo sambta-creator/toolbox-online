@@ -153,6 +153,7 @@ function updatePreview() {
   if (!normalized) {
     currentMatrix = [];
     meshCache = null;
+    stopAnimationLoop();
     $("emptyPreview").classList.remove("hidden");
     $("qrCard").classList.add("hidden");
     $("preview3dPanel").classList.add("hidden");
@@ -427,13 +428,13 @@ function render3D() {
 }
 
 function startAnimationLoop() {
-  if (animationFrame || currentMode !== "3d") return;
+  if (animationFrame || currentMode !== "3d" || !currentMatrix.length) return;
   const animate = (time) => {
     if (currentMode !== "3d") {
       animationFrame = 0;
       return;
     }
-    if (autoRotateEnabled && !dragging && time - lastFrameTime > 34) {
+    if (autoRotateEnabled && !dragging && time - lastFrameTime > 50) {
       yaw += .008;
       render3D();
       lastFrameTime = time;
