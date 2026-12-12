@@ -165,7 +165,8 @@ function buildContentPayload(){
  }
  case "social":{
   const network=read("socialNetwork")||"instagram",profile=read("socialProfile");
-  let url=/^https?:\/\//i.test(profile)||profile.includes(".")?normalizeUrl(profile):null;
+  const looksLikeProfileUrl = /^https?:\/\//i.test(profile) || /^www\./i.test(profile) || /^[a-z0-9.-]+\.[a-z]{2,}\//i.test(profile);
+  let url=looksLikeProfileUrl?normalizeUrl(profile):null;
   if(!url){
    const handle=profile.replace(/^@/,"").trim();
    if(!/^[a-zA-Z0-9._-]{1,80}$/.test(handle))return fail("socialProfile","Escribe un usuario válido o pega el enlace del perfil.");
