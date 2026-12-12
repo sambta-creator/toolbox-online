@@ -32,9 +32,21 @@ function setStatus(message, isError = false) {
   status.classList.toggle("error", isError);
 }
 
+function has3DOutput() {
+  return currentMode === "3d" || $("enable3D").checked;
+}
+
 function setMode(mode) {
   if (!["digital", "product", "3d"].includes(mode)) return;
   currentMode = mode;
+
+  // Elegir impresión 3D como uso principal la activa automáticamente.
+  if (mode === "3d") $("enable3D").checked = true;
+
+  const isProduct = mode === "product";
+  const is3dMode = mode === "3d";
+  const wants3D = has3DOutput();
+  const isPhysical = isProduct || is3dMode;
 
   modeButtons.forEach((button) => {
     const active = button.dataset.mode === mode;
@@ -42,37 +54,29 @@ function setMode(mode) {
     button.setAttribute("aria-pressed", String(active));
   });
 
-  const isProduct = mode === "product";
-  const is3d = mode === "3d";
-  const isPhysical = isProduct || is3d;
-
   $("productOptions").classList.toggle("hidden", !isPhysical);
   $("printOptions").classList.toggle("hidden", !isProduct);
-  $("threeDOptions").classList.toggle("hidden", !is3d);
-  $("downloadStl").classList.toggle("hidden", !is3d);
-  $("qrCard").classList.toggle("hidden", is3d || !currentMatrix.length);
-  $("preview3dPanel").classList.toggle("hidden", !is3d || !currentMatrix.length);
+  $("threeDRequest").classList.toggle("hidden", is3dMode);
+  $("threeDOptions").classList.toggle("hidden", !wants3D);
+  $("downloadStl").classList.toggle("hidden", !wants3D);
 
-  $("destinationTitle").textContent = is3d
+  $("destinationTitle").textContent = is3dMode
     ? "Enlace que abrirá el QR de la pieza"
     : isProduct
       ? "Enlace que abrirá el QR del producto"
       : "Enlace que abrirá el código";
-  $("urlHelp").textContent = is3d
+  $("urlHelp").textContent = is3dMode
     ? "Pega la dirección pública que deseas abrir al escanear el QR fabricado en 3D."
     : isProduct
       ? "Pega la dirección pública de la ficha, catálogo o información del producto."
       : "Introduce la dirección completa que deseas compartir en medios digitales.";
   $("qrLabel").textContent = isProduct ? "PRODUCTO FÍSICO" : "MEDIOS DIGITALES";
-  $("modeSummary").textContent = is3d ? "Impresión 3D" : isProduct ? "Productos físicos" : "Medios digitales";
-  $("previewTitle").textContent = is3d ? "Vista tridimensional del QR" : "Tu código QR";
+  $("previewTitle").textContent = wants3D ? "Vista tridimensional del QR" : "Tu código QR";
 
-  if (is3d) {
+  if (wants3D) {
     $("downloadPng").textContent = "↓ Descargar QR PNG";
     $("downloadSvg").textContent = "↓ Descargar QR SVG";
-    startAnimationLoop();
   } else {
-    stopAnimationLoop();
     $("downloadPng").textContent = isProduct ? "↓ Descargar etiqueta PNG" : "↓ Descargar PNG";
     $("downloadSvg").textContent = isProduct ? "↓ Descargar etiqueta SVG" : "↓ Descargar SVG";
   }
@@ -109,7 +113,7 @@ function getFileStem() {
 }
 
 function getQuietZone() {
-  return currentMode === "3d" ? getDimensions().quiet : 4;
+  return has3DOutput() ? getDimensions().quiet : 4;
 }
 
 function buildQrSvg(matrix, quiet = 4, cell = 16, physicalMm = null) {
@@ -132,16 +136,24 @@ function buildQrSvg(matrix, quiet = 4, cell = 16, physicalMm = null) {
 
 function updateModeLabels() {
   const isProduct = currentMode === "product";
-  const is3d = currentMode === "3d";
+  const wants3D = has3DOutput();
   const productName = $("productName").value.trim();
   $("qrProductName").textContent = productName;
   $("qrProductName").classList.toggle("hidden", !isProduct || !productName);
   $("qrUrlCaption").textContent = currentUrl.length > 54 ? currentUrl.slice(0, 51) + "…" : currentUrl;
-  $("physicalSummary").textContent = currentMode === "digital"
-    ? "No aplica"
-    : isProduct
+
+  const baseMode = currentMode === "3d" ? "Impresión 3D" : isProduct ? "Productos físicos" : "Medios digitales";
+  $("modeSummary").textContent = wants3D && currentMode !== "3d" ? `${baseMode} + 3D` : baseMode;
+
+  if (wants3D) {
+    const d = getDimensions();
+    const side = (currentMatrix.length + d.quiet * 2) * d.module;
+    $("physicalSummary").textContent = `${side.toFixed(1)} × ${side.toFixed(1)} mm`;
+  } else {
+    $("physicalSummary").textContent = isProduct
       ? `${clampNumber($("printWidth").value, 10, 500, 35)} mm de ancho`
-      : "Modelo 3D";
+      : "Digital";
+  }
 }
 
 function updatePreview() {
@@ -159,7 +171,7 @@ function updatePreview() {
     $("preview3dPanel").classList.add("hidden");
     $("destinationSummary").textContent = "Sin definir";
     $("qrResolution").textContent = "—";
-    $("physicalSummary").textContent = currentMode === "digital" ? "Digital" : "Pendiente";
+    $("physicalSummary").textContent = currentMode === "product" ? "Pendiente" : "Digital";
     $("downloadPng").disabled = true;
     $("downloadSvg").disabled = true;
     $("downloadStl").disabled = true;
@@ -191,18 +203,22 @@ function updatePreview() {
     $("downloadSvg").disabled = false;
     $("copyUrl").disabled = false;
 
-    if (currentMode === "3d") {
-      $("qrCard").classList.add("hidden");
-      $("preview3dPanel").classList.remove("hidden");
+    const wants3D = has3DOutput();
+    $("qrCard").classList.toggle("hidden", wants3D);
+    $("preview3dPanel").classList.toggle("hidden", !wants3D);
+
+    if (wants3D) {
       meshCache = buildSolidTriangles();
-      $("physicalSummary").textContent = `${meshCache.width.toFixed(1)} × ${meshCache.height.toFixed(1)} mm`;
       $("downloadStl").disabled = false;
+      updateModeLabels();
       render3D();
       startAnimationLoop();
-      setStatus("Modelo 3D listo. Arrástralo para girarlo o pausa el giro automático.");
+      setStatus(currentMode === "3d"
+        ? "Modelo 3D listo. Arrástralo para girarlo o pausa el giro automático."
+        : "Versión 3D preparada además de tu QR original. El enlace se mantiene igual en ambos formatos.");
     } else {
-      $("preview3dPanel").classList.add("hidden");
-      $("qrCard").classList.remove("hidden");
+      meshCache = null;
+      stopAnimationLoop();
       $("qrPreview").innerHTML = buildQrSvg(currentMatrix, getQuietZone(), 12);
       updateModeLabels();
       $("downloadStl").disabled = true;
@@ -243,9 +259,9 @@ function downloadQr(type) {
   const quiet = getQuietZone();
   let physicalMm = null;
 
-  if (currentMode === "product") {
+  if (currentMode === "product" && !has3DOutput()) {
     physicalMm = clampNumber($("printWidth").value, 10, 500, 35);
-  } else if (currentMode === "3d") {
+  } else if (has3DOutput()) {
     const d = getDimensions();
     physicalMm = (currentMatrix.length + d.quiet * 2) * d.module;
   }
@@ -255,7 +271,7 @@ function downloadQr(type) {
 
   if (type === "svg") {
     downloadBlob(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }), `${stem}.svg`);
-    setStatus(currentMode === "product"
+    setStatus(physicalMm
       ? `SVG preparado con un ancho físico de ${physicalMm} mm.`
       : "Archivo SVG vectorial preparado.");
     return;
@@ -358,7 +374,7 @@ function rotatePoint(point, mesh) {
 }
 
 function render3D() {
-  if (currentMode !== "3d" || !currentMatrix.length) return;
+  if (!has3DOutput() || !currentMatrix.length) return;
   if (!meshCache) meshCache = buildSolidTriangles();
 
   const canvas = $("qr3dCanvas");
@@ -428,9 +444,9 @@ function render3D() {
 }
 
 function startAnimationLoop() {
-  if (animationFrame || currentMode !== "3d" || !currentMatrix.length) return;
+  if (animationFrame || !has3DOutput() || !currentMatrix.length) return;
   const animate = (time) => {
-    if (currentMode !== "3d") {
+    if (!has3DOutput()) {
       animationFrame = 0;
       return;
     }
@@ -457,7 +473,7 @@ function updateRotationButton() {
 }
 
 function downloadStl() {
-  if (currentMode !== "3d" || !currentMatrix.length || !currentUrl) return;
+  if (!has3DOutput() || !currentMatrix.length || !currentUrl) return;
   if (!meshCache) meshCache = buildSolidTriangles();
 
   const triangles = meshCache.triangles;
@@ -500,20 +516,27 @@ $("copyUrl").addEventListener("click", async () => {
 $("downloadPng").addEventListener("click", () => downloadQr("png"));
 $("downloadSvg").addEventListener("click", () => downloadQr("svg"));
 $("downloadStl").addEventListener("click", downloadStl);
+$("enable3D").addEventListener("change", () => {
+  $("threeDOptions").classList.toggle("hidden", !has3DOutput());
+  $("downloadStl").classList.toggle("hidden", !has3DOutput());
+  $("previewTitle").textContent = has3DOutput() ? "Vista tridimensional del QR" : "Tu código QR";
+  if (currentUrl) updatePreview();
+  else if (has3DOutput()) startAnimationLoop();
+  else stopAnimationLoop();
+});
 urlInput.addEventListener("input", updatePreview);
 urlInput.addEventListener("change", updatePreview);
 
 ["productName","productSku","printWidth"].forEach((id) => {
   $(id).addEventListener("input", () => {
     if (!currentUrl) return;
-    if (currentMode === "3d") updateModeLabels();
-    else updatePreview();
+    updatePreview();
   });
 });
 
 ["moduleMm","baseMm","raisedMm","quietZone"].forEach((id) => {
   $(id).addEventListener("input", () => {
-    if (currentMode === "3d" && currentUrl) {
+    if (has3DOutput() && currentUrl) {
       meshCache = buildSolidTriangles();
       updateModeLabels();
       render3D();
@@ -524,7 +547,7 @@ urlInput.addEventListener("change", updatePreview);
 $("autoRotate").addEventListener("click", () => {
   autoRotateEnabled = !autoRotateEnabled;
   updateRotationButton();
-  if (autoRotateEnabled && currentMode === "3d") startAnimationLoop();
+  if (autoRotateEnabled && has3DOutput()) startAnimationLoop();
 });
 
 $("resetView").addEventListener("click", () => {
@@ -535,7 +558,7 @@ $("resetView").addEventListener("click", () => {
 
 const canvasWrap = $("canvasWrap");
 canvasWrap.addEventListener("pointerdown", (event) => {
-  if (currentMode !== "3d" || !currentMatrix.length) return;
+  if (!has3DOutput() || !currentMatrix.length) return;
   dragging = true;
   dragPointerId = event.pointerId;
   previousPointer = { x: event.clientX, y: event.clientY };
@@ -566,7 +589,7 @@ canvasWrap.addEventListener("lostpointercapture", () => {
 });
 
 window.addEventListener("resize", () => {
-  if (currentMode === "3d" && currentMatrix.length) render3D();
+  if (has3DOutput() && currentMatrix.length) render3D();
 });
 
 updateRotationButton();
