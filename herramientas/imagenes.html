@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="Convierte imágenes JPG, PNG y WEBP y ajusta su calidad.">
+  <title>Convertidor y compresor de imágenes | Toolbox Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/styles.css">
+  
+</head>
+<body>
+<header class="top"><div class="wrap top-inner"><a class="brand" href="../index.html"><span class="brand-mark">✳</span><span>toolbox<em>online</em></span></a><nav><a href="../index.html#herramientas">Herramientas</a><a href="../index.html#como-funciona">Cómo funciona</a><a href="../privacy.html">Privacidad</a></nav><span class="top-note">● Herramientas gratuitas</span></div></header>
+<main class="wrap">
+  <section class="workspace page-workspace"><a class="back" href="../index.html#herramientas">← Volver al catálogo</a><div class="workspace-head"><div><div class="eyebrow">IMÁGENES</div><h2>Convertidor y compresor de imágenes</h2><p>Convierte JPG, PNG o WEBP y ajusta la calidad desde tu navegador.</p></div><span class="status">GRATUITO</span></div><div class="work-grid"><div class="panel"><h3>01 · Selecciona una imagen</h3><p class="sub">El archivo permanece en tu dispositivo.</p><div class="field"><label for="imageFile">Imagen original</label><input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp"></div><div class="field"><label for="imageFormat">Formato de salida</label><select id="imageFormat"><option value="image/webp">WEBP</option><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></div><div class="field"><label for="imageQuality">Calidad (JPG / WEBP): <strong id="qualityValue">85%</strong></label><input id="imageQuality" type="range" min="35" max="100" value="85" oninput="document.getElementById('qualityValue').textContent=this.value+'%'"></div><button class="btn btn-primary" style="width:100%" onclick="convertImage()">Convertir imagen</button><div id="imageNotice" class="notice"></div></div><div class="panel"><h3>02 · Resultado</h3><p class="sub" id="imageInfo">Selecciona una imagen para empezar.</p><div class="preview" id="imagePreview"><span class="preview-hint">La vista previa aparecerá aquí.</span></div><div class="preview-actions"><a class="btn btn-light hidden" id="imageDownload">↓ Descargar imagen</a></div></div></div></section>
+</main>
+<footer><div class="wrap foot"><a class="brand" href="../index.html"><span class="brand-mark">✳</span><span>toolbox<em>online</em></span></a><span>Herramientas útiles, gratis y al alcance de todos.</span><div class="footlinks"><a href="../privacy.html">Privacidad</a><a href="https://github.com/sambta-creator/toolbox-online/issues" target="_blank" rel="noopener">Contacto</a></div><span>© <span class="year"></span> Toolbox Online</span></div></footer>
+<script>document.querySelectorAll('.year').forEach(el=>el.textContent=new Date().getFullYear());</script>
+<script src="../assets/js/image.js" defer></script>
+</body>
+</html>
