@@ -72,6 +72,8 @@ function setMode(mode) {
       : "Introduce la dirección completa que deseas compartir en medios digitales.";
   $("qrLabel").textContent = isProduct ? "PRODUCTO FÍSICO" : "MEDIOS DIGITALES";
   $("previewTitle").textContent = wants3D ? "Vista tridimensional del QR" : "Tu código QR";
+  const baseMode = is3dMode ? "Impresión 3D" : isProduct ? "Productos físicos" : "Medios digitales";
+  $("modeSummary").textContent = wants3D && !is3dMode ? `${baseMode} + 3D` : baseMode;
 
   if (wants3D) {
     $("downloadPng").textContent = "↓ Descargar QR PNG";
@@ -171,7 +173,9 @@ function updatePreview() {
     $("preview3dPanel").classList.add("hidden");
     $("destinationSummary").textContent = "Sin definir";
     $("qrResolution").textContent = "—";
-    $("physicalSummary").textContent = currentMode === "product" ? "Pendiente" : "Digital";
+    $("physicalSummary").textContent = has3DOutput()
+      ? "Pendiente 3D"
+      : currentMode === "product" ? "Pendiente" : "Digital";
     $("downloadPng").disabled = true;
     $("downloadSvg").disabled = true;
     $("downloadStl").disabled = true;
@@ -520,6 +524,9 @@ $("enable3D").addEventListener("change", () => {
   $("threeDOptions").classList.toggle("hidden", !has3DOutput());
   $("downloadStl").classList.toggle("hidden", !has3DOutput());
   $("previewTitle").textContent = has3DOutput() ? "Vista tridimensional del QR" : "Tu código QR";
+  const baseMode = currentMode === "product" ? "Productos físicos" : "Medios digitales";
+  $("modeSummary").textContent = has3DOutput() ? `${baseMode} + 3D` : baseMode;
+  $("physicalSummary").textContent = has3DOutput() ? "Pendiente 3D" : currentMode === "product" ? "Pendiente" : "Digital";
   if (currentUrl) updatePreview();
   else if (has3DOutput()) startAnimationLoop();
   else stopAnimationLoop();
