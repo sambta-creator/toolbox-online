@@ -12,7 +12,8 @@ La portada funciona como catálogo. Cada herramienta tiene su propio archivo HTM
 | Códigos de barras | `/herramientas/codigos-barras.html` |
 | Convertidor de imágenes | `/herramientas/imagenes.html` |
 | Herramientas PDF | `/herramientas/pdf.html` |
-| Audio y vídeo | `/herramientas/audio-video.html` |
+| Audio | `/herramientas/audio.html` |
+| Vídeo | `/herramientas/video.html` |
 | Diseñador de llaveros QR | `/herramientas/llaveros-qr.html` |
 
 ## Organización
