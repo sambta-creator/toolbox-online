@@ -1,32 +1,31 @@
 # Toolbox Online
 
-Portal público de herramientas web gratuitas. Esta primera versión incluye generador QR para impresión 3D, generador de códigos de barras y convertidor/compresor de imágenes.
+Portal de herramientas online gratuitas, publicado con GitHub Pages.
 
-## Publicación con GitHub Pages
+## Estructura multipágina
 
-1. Abre **Settings → Pages** en el repositorio.
-2. En **Build and deployment**, selecciona **GitHub Actions** como fuente.
-3. El workflow `.github/workflows/pages.yml` publica el contenido de la raíz del repositorio al actualizar la rama `main`.
-4. URL prevista: https://sambta-creator.github.io/toolbox-online/
+La portada funciona como catálogo. Cada herramienta tiene su propio archivo HTML y su propia dirección; esto permite abrirla, compartirla y mantenerla de forma independiente.
 
-## Herramientas disponibles
+| Herramienta | Página |
+|---|---|
+| QR para impresión 3D | `/herramientas/qr-3d.html` |
+| Códigos de barras | `/herramientas/codigos-barras.html` |
+| Convertidor de imágenes | `/herramientas/imagenes.html` |
+| Herramientas PDF | `/herramientas/pdf.html` |
+| Audio y vídeo | `/herramientas/audio-video.html` |
+| Diseñador de llaveros QR | `/herramientas/llaveros-qr.html` |
 
-- **QR para impresión 3D:** genera QR en el navegador, permite ajustar tamaño de módulo, base, relieve y borde, y descarga PNG, SVG y STL.
-- **Códigos de barras:** genera Code 128, EAN-13, UPC-A, Code 39 e ITF-14; descarga SVG o PNG.
-- **Imágenes:** convierte imágenes entre WEBP, JPG y PNG y permite ajustar calidad.
+## Organización
 
-Las herramientas en desarrollo se muestran como tales y no se presentan como funcionalidades terminadas.
+- `index.html`: portada y catálogo.
+- `herramientas/`: una página independiente por herramienta.
+- `assets/css/styles.css`: estilos compartidos.
+- `assets/js/`: lógica independiente para cada herramienta funcional.
+- `privacy.html`: política de privacidad.
+- `.github/workflows/pages.yml`: despliegue automático en GitHub Pages.
 
-## Privacidad y publicidad
+## Publicación
 
-La publicidad está desactivada y no se carga Google AdSense. Los datos introducidos en las herramientas activas se procesan localmente en el navegador. Algunas bibliotecas y tipografías se cargan desde proveedores externos; consulta `privacy.html`.
+El sitio se publica automáticamente en GitHub Pages al actualizar la rama `main`.
 
-Antes de activar publicidad, analítica o nuevas integraciones, actualizaremos la política de privacidad y comprobaremos las condiciones del alojamiento y de los proveedores correspondientes.
-
-## Desarrollo
-
-La web es estática y no requiere backend. Las dependencias de QR y códigos de barras se cargan desde CDN. Para que esas funciones estén disponibles, el navegador necesita conexión a Internet.
-
-## Compatibilidad
-
-Diseño adaptable a escritorio, tabletas y móviles. Pensado para navegadores modernos como Chrome, Brave, Edge, Firefox y Safari.
+URL: https://sambta-creator.github.io/toolbox-online/
