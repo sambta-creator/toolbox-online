@@ -648,7 +648,7 @@ function render3D() {
 }
 
 function startAnimationLoop() {
-  if (animationFrame || !has3DOutput() || !currentMatrix.length || !autoRotateEnabled) return;
+  if (animationFrame || !webglRenderer || !has3DOutput() || !currentMatrix.length || !autoRotateEnabled) return;
   lastFrameTime = 0;
 
   const animate = (time) => {
