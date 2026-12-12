@@ -17,41 +17,22 @@
 <main class="wrap">
   <section class="workspace page-workspace">
   <a class="back" href="../index.html#herramientas">← Volver al catálogo</a>
-  <div class="workspace-head">
-    <div>
-      <div class="eyebrow">QR Y FABRICACIÓN DIGITAL</div>
-      <h2>Generador de QR para impresión 3D</h2>
-      <p>Introduce un enlace o texto, personaliza las medidas y exporta un modelo STL.</p>
-    </div>
-    <span class="status">GRATUITO</span>
-  </div>
+  <div class="workspace-head"><div><div class="eyebrow">QR Y FABRICACIÓN DIGITAL</div><h2>Generador de QR para impresión 3D</h2><p>Introduce un enlace o texto, personaliza las medidas y exporta un modelo STL.</p></div><span class="status">GRATUITO</span></div>
   <div class="work-grid">
-    <div class="panel">
-      <h3>01 · Contenido del código</h3>
-      <p class="sub">¿Qué quieres que abra el QR?</p>
-      <div class="field">
-        <label for="qrText">Enlace o texto</label>
-        <textarea id="qrText" maxlength="1800" placeholder="https://tusitio.com">https://example.com</textarea>
-        <small>Admite enlaces, texto y datos de contacto.</small>
-      </div>
+    <div class="panel"><h3>01 · Contenido del código</h3><p class="sub">¿Qué quieres que abra el QR?</p>
+      <div class="field"><label for="qrText">Enlace o texto</label><textarea id="qrText" maxlength="1800" placeholder="https://tusitio.com">https://example.com</textarea><small>Admite enlaces, texto y datos de contacto.</small></div>
       <div class="two">
         <div class="field"><label for="moduleMm">Ancho de cada módulo</label><input id="moduleMm" type="number" min=".7" max="3" step=".1" value="1.2"><small>Milímetros</small></div>
         <div class="field"><label for="baseMm">Grosor de la base</label><input id="baseMm" type="number" min="1" max="6" step=".2" value="2"><small>Milímetros</small></div>
         <div class="field"><label for="raisedMm">Altura del relieve</label><input id="raisedMm" type="number" min=".4" max="3" step=".1" value=".8"><small>Milímetros</small></div>
         <div class="field"><label for="quietZone">Borde libre</label><input id="quietZone" type="number" min="4" max="8" step="1" value="4"><small>Módulos blancos</small></div>
       </div>
-      <button class="btn btn-primary" style="width:100%" onclick="downloadStl()">↓ Descargar modelo STL</button>
-      <div id="qrNotice" class="notice"></div>
+      <button class="btn btn-primary" style="width:100%" onclick="downloadStl()">↓ Descargar modelo STL</button><div id="qrNotice" class="notice"></div>
       <small style="display:block;color:var(--muted);margin-top:12px">Consejo: prueba la lectura del QR después de laminar. Los módulos muy pequeños pueden perder definición.</small>
     </div>
-    <div class="panel">
-      <h3>02 · Vista previa</h3>
-      <p class="sub">El código se actualiza mientras escribes.</p>
+    <div class="panel"><h3>02 · Vista previa</h3><p class="sub">El código se actualiza mientras escribes.</p>
       <div class="preview" id="qrPreview"><span class="preview-hint">Generando vista previa…</span></div>
-      <div class="preview-actions">
-        <button class="btn btn-light" onclick="downloadQr('png')">↓ Descargar PNG</button>
-        <button class="btn btn-light" onclick="downloadQr('svg')">↓ Descargar SVG</button>
-      </div>
+      <div class="preview-actions"><button class="btn btn-light" onclick="downloadQr('png')">↓ Descargar PNG</button><button class="btn btn-light" onclick="downloadQr('svg')">↓ Descargar SVG</button></div>
       <div id="qrStats" class="sub" style="margin:16px 0 0">Tamaño estimado: —</div>
     </div>
   </div>
