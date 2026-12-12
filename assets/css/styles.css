@@ -19,6 +19,5 @@
 .coming-icon{width:42px;height:42px;border-radius:12px;background:#edf1ff;color:var(--blue);display:grid;place-items:center;font-size:21px;margin-bottom:15px}
 .coming-card h3{font:700 15px Manrope,sans-serif;margin:0 0 7px}
 .coming-card p{font-size:12px;line-height:1.65;color:var(--muted);margin:0}
-.page-intro{padding:35px 0 0}
 @media(max-width:850px){.coming-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.coming-grid{grid-template-columns:1fr}}
