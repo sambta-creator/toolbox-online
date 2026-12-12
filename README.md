@@ -32,10 +32,11 @@ El sitio se publica automáticamente en GitHub Pages al actualizar la rama `main
 URL: https://sambta-creator.github.io/toolbox-online/
 
 
-## Creador QR: link virtual y producto físico
+## Creador QR: tres modalidades
 
-La página `herramientas/qr-3d.html` ofrece dos modalidades:
-- **Link virtual:** genera el QR y permite descargarlo en PNG o SVG.
-- **Producto físico:** utiliza el mismo enlace de destino, muestra los datos de identificación del artículo y permite exportar un STL para impresión 3D.
+La página `herramientas/qr-3d.html` ofrece tres modalidades:
+- **Medios digitales:** genera QR para páginas web, redes sociales y contenido digital; descarga PNG o SVG.
+- **Productos físicos:** prepara QR para etiquetas, empaques y material impreso; permite configurar el ancho físico y exportar un SVG con medida en milímetros.
+- **Impresión 3D:** genera el mismo QR como relieve, permite ajustar módulo, base, altura y borde, ver el modelo flotante y girarlo en 360° con mouse o pantalla táctil. Incluye exportación STL.
 
-El QR del objeto físico no contiene los datos escritos en el formulario: contiene la URL pública de la ficha digital indicada por el usuario. Por eso la ficha debe existir y ser accesible antes de fabricar el artículo.
+Las tres modalidades codifican la URL introducida. En productos físicos y piezas 3D, esa URL debe apuntar a una ficha o página pública que ya exista.
