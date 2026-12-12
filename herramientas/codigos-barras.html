@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="Crea códigos de barras y descarga los resultados en SVG o PNG.">
+  <title>Generador de códigos de barras | Toolbox Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-inner"><a class="brand" href="../index.html"><span class="brand-mark">✳</span><span>toolbox<em>online</em></span></a><nav><a href="../index.html#herramientas">Herramientas</a><a href="../index.html#como-funciona">Cómo funciona</a><a href="../privacy.html">Privacidad</a></nav><span class="top-note">● Herramientas gratuitas</span></div></header>
+<main class="wrap">
+  <section class="workspace page-workspace"><a class="back" href="../index.html#herramientas">← Volver al catálogo</a><div class="workspace-head"><div><div class="eyebrow">CÓDIGOS</div><h2>Generador de códigos de barras</h2><p>Crea códigos para etiquetas, inventarios y productos. Descarga en SVG o PNG.</p></div><span class="status">GRATUITO</span></div><div class="work-grid"><div class="panel"><h3>01 · Datos del código</h3><p class="sub">Escribe el contenido y selecciona el formato.</p><div class="field"><label for="barcodeText">Código o número</label><input id="barcodeText" value="123456789012" maxlength="80" placeholder="Introduce un código"></div><div class="field"><label for="barcodeFormat">Formato</label><select id="barcodeFormat"><option value="CODE128">Code 128 (general)</option><option value="EAN13">EAN-13 (13 dígitos)</option><option value="UPC">UPC-A (12 dígitos)</option><option value="CODE39">Code 39</option><option value="ITF14">ITF-14</option></select></div><div class="two"><div class="field"><label for="barWidth">Ancho de barras</label><input type="number" id="barWidth" min="1" max="4" value="2"></div><div class="field"><label for="barHeight">Altura</label><input type="number" id="barHeight" min="30" max="180" value="90"></div></div><button class="btn btn-primary" style="width:100%" onclick="makeBarcode()">Generar código</button><div id="barNotice" class="notice"></div></div><div class="panel"><h3>02 · Vista previa</h3><p class="sub">Revisa el código antes de descargarlo.</p><div class="preview" id="barPreview"><span class="preview-hint">Tu código aparecerá aquí.</span></div><div class="preview-actions"><button class="btn btn-light" onclick="downloadBarcode('svg')">↓ Descargar SVG</button><button class="btn btn-light" onclick="downloadBarcode('png')">↓ Descargar PNG</button></div></div></div></section>
+</main>
+<footer><div class="wrap foot"><a class="brand" href="../index.html"><span class="brand-mark">✳</span><span>toolbox<em>online</em></span></a><span>Herramientas útiles, gratis y al alcance de todos.</span><div class="footlinks"><a href="../privacy.html">Privacidad</a><a href="https://github.com/sambta-creator/toolbox-online/issues" target="_blank" rel="noopener">Contacto</a></div><span>© <span class="year"></span> Toolbox Online</span></div></footer>
+<script>document.querySelectorAll('.year').forEach(el=>el.textContent=new Date().getFullYear());</script>
+<script src="../assets/js/barcode.js" defer></script>
+</body>
+</html>
