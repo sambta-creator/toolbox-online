@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f2ec">
-  <meta name="description" content="Crea un código QR para compartir un enlace virtual o para incorporarlo a un producto físico con modelo STL para impresión 3D.">
-  <title>Creador QR — Link virtual y producto físico</title>
+  <meta name="description" content="Crea códigos QR para medios digitales, productos físicos o impresión 3D con vista interactiva de 360 grados.">
+  <title>Creador QR — Digital, productos y 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="../assets/css/qr-creator.css">
@@ -15,7 +15,7 @@
 <header class="appbar">
   <a class="brand" href="../index.html">
     <span class="brand-mark">Q</span>
-    <span class="brand-copy">QR CREATOR<small>LINKS · PRODUCTOS · 3D</small></span>
+    <span class="brand-copy">QR CREATOR<small>DIGITAL · PRODUCTOS · 3D</small></span>
   </a>
   <div class="header-links">
     <a href="../index.html#herramientas">Todas las herramientas</a>
@@ -27,64 +27,86 @@
   <section class="hero">
     <div>
       <div class="kicker">QR BUILDER / 01</div>
-      <h1>Un código.<br><span>Dos formas de usarlo.</span></h1>
-      <p>Comparte una dirección digital o convierte ese mismo QR en un producto físico listo para impresión 3D. En ambos casos, al escanearlo se abrirá el mismo enlace.</p>
+      <h1>Un QR.<br><span>Tres destinos de uso.</span></h1>
+      <p>Elige dónde vas a utilizar tu código. Puedes compartirlo en medios digitales, incorporarlo a un producto físico o convertirlo en una pieza para impresión 3D con vista interactiva en 360°.</p>
     </div>
-    <div class="hero-aside">GENERACIÓN LOCAL<br>NO REQUIERE CUENTA<br>EXPORTACIÓN INMEDIATA</div>
+    <div class="hero-aside">GENERACIÓN LOCAL<br>NO REQUIERE CUENTA<br>VISTA 3D INTERACTIVA</div>
   </section>
 
   <section class="workspace">
     <div class="column">
       <section class="panel">
         <div class="panel-head">
-          <div><div class="step">01 / ELIGE EL RESULTADO</div><h2>¿Cómo quieres usar tu QR?</h2></div>
+          <div><div class="step">01 / TIPO DE USO</div><h2>¿Dónde utilizarás tu código QR?</h2></div>
         </div>
-        <div class="mode-grid" role="group" aria-label="Tipo de resultado">
-          <button class="mode-option active" type="button" data-mode="virtual" aria-pressed="true">
+        <div class="mode-grid mode-grid-three" role="group" aria-label="Selecciona el destino de uso">
+          <button class="mode-option active" type="button" data-mode="digital" aria-pressed="true">
             <span class="mode-icon">↗</span>
-            <strong>Link virtual</strong>
-            <small>Genera un QR para compartir, imprimir en papel o colocar en medios digitales.</small>
+            <strong>Medios digitales</strong>
+            <small>Redes sociales, páginas web, presentaciones y contenido digital.</small>
           </button>
-          <button class="mode-option" type="button" data-mode="physical" aria-pressed="false">
+          <button class="mode-option" type="button" data-mode="product" aria-pressed="false">
+            <span class="mode-icon">▣</span>
+            <strong>Productos físicos</strong>
+            <small>Etiquetas, empaques, tarjetas, placas y material impreso.</small>
+          </button>
+          <button class="mode-option" type="button" data-mode="3d" aria-pressed="false">
             <span class="mode-icon">⬡</span>
-            <strong>Producto físico</strong>
-            <small>Genera el mismo QR y descárgalo como modelo 3D STL para fabricar una placa o etiqueta.</small>
+            <strong>Impresión 3D</strong>
+            <small>Relieve físico, modelo STL y visualización giratoria en 360°.</small>
           </button>
         </div>
       </section>
 
       <section class="panel">
         <div class="panel-head">
-          <div><div class="step">02 / DESTINO DEL QR</div><h2 id="destinationTitle">Enlace que abrirá el código</h2></div>
+          <div><div class="step">02 / CONTENIDO DEL QR</div><h2 id="destinationTitle">Enlace que abrirá el código</h2></div>
         </div>
         <div class="field" id="urlField">
           <label for="qrUrl">Dirección web <span>OBLIGATORIO</span></label>
           <input id="qrUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://tusitio.com/mi-enlace">
-          <small id="urlHelp">Escribe la dirección completa que deseas compartir. El QR abrirá este enlace cuando alguien lo escanee.</small>
+          <small id="urlHelp">Introduce la dirección completa que deseas compartir. El QR abrirá este enlace al escanearlo.</small>
           <small class="field-error">Introduce una URL válida que comience con https:// o http://</small>
         </div>
-        <div class="physical-options hidden" id="physicalOptions">
-          <div class="physical-title">Datos para identificar tu producto</div>
-          <p class="physical-description">Estos datos sirven para identificar el archivo que descargarás. El QR seguirá abriendo la dirección web que escribiste arriba.</p>
+
+        <div class="product-options hidden" id="productOptions">
+          <div class="section-rule"></div>
+          <div class="physical-title">Identificación del producto</div>
+          <p class="physical-description">Estos datos identifican la etiqueta o el diseño. El QR seguirá abriendo la dirección web que escribiste arriba.</p>
           <div class="form-grid">
             <div class="field">
               <label for="productName">Nombre del producto <span>OPCIONAL</span></label>
-              <input id="productName" type="text" maxlength="60" placeholder="Ej. Placa de inventario">
+              <input id="productName" type="text" maxlength="60" placeholder="Ej. Producto de inventario">
             </div>
             <div class="field">
               <label for="productSku">Referencia / SKU <span>OPCIONAL</span></label>
               <input id="productSku" type="text" maxlength="40" placeholder="Ej. PROD-001">
             </div>
           </div>
-          <div class="step">03 / MEDIDAS DE FABRICACIÓN</div>
+        </div>
+
+        <div class="print-options hidden" id="printOptions">
+          <div class="step">03 / CONFIGURACIÓN DE IMPRESIÓN</div>
+          <p class="physical-description">Define el tamaño físico al que quieres imprimir el QR. Para conservar la nitidez, descarga SVG cuando lo envíes a imprenta.</p>
+          <div class="field">
+            <label for="printWidth">Ancho del QR <span>MILÍMETROS</span></label>
+            <input id="printWidth" type="number" min="10" max="500" step="1" value="35">
+            <small>El archivo SVG se exportará con esta medida física.</small>
+          </div>
+        </div>
+
+        <div class="three-d-options hidden" id="threeDOptions">
+          <div class="step">03 / MEDIDAS DE FABRICACIÓN 3D</div>
+          <p class="physical-description">Ajusta la base y la altura del relieve. El modelo de la vista previa se actualizará con estas medidas.</p>
           <div class="dimension-grid">
             <div class="field"><label for="moduleMm">Ancho del módulo <span>MM</span></label><input id="moduleMm" type="number" min=".7" max="3" step=".1" value="1.2"></div>
             <div class="field"><label for="baseMm">Grosor de la base <span>MM</span></label><input id="baseMm" type="number" min="1" max="6" step=".2" value="2"></div>
             <div class="field"><label for="raisedMm">Altura del relieve <span>MM</span></label><input id="raisedMm" type="number" min=".4" max="3" step=".1" value=".8"></div>
             <div class="field"><label for="quietZone">Borde libre <span>MÓDULOS</span></label><input id="quietZone" type="number" min="4" max="8" step="1" value="4"></div>
           </div>
-          <div class="notice-info"><strong>Importante:</strong> el QR del objeto físico contiene exactamente el mismo enlace a la ficha digital. Asegúrate de que la página sea pública y esté disponible antes de fabricar el producto.</div>
+          <div class="notice-info"><strong>El QR contiene tu enlace web.</strong> Al escanear la pieza impresa, abrirá la ficha digital o página pública que hayas indicado. Los datos de nombre y SKU son solo etiquetas del archivo; no se codifican dentro del QR.</div>
         </div>
+
         <div class="actions">
           <button class="btn btn-primary btn-full" id="copyUrl" type="button" disabled>Copiar enlace de destino</button>
         </div>
@@ -93,23 +115,35 @@
 
     <section class="panel preview-panel">
       <div class="preview-top">
-        <div><div class="step">04 / VISTA PREVIA</div><h2>Tu código QR</h2></div>
+        <div><div class="step">04 / VISTA PREVIA</div><h2 id="previewTitle">Tu código QR</h2></div>
         <span class="live">ACTUALIZACIÓN EN VIVO</span>
       </div>
       <div class="preview-stage">
-        <div class="empty-preview" id="emptyPreview">Introduce un enlace para generar tu código QR. Cambia entre las modalidades sin cambiar su destino.</div>
+        <div class="empty-preview" id="emptyPreview">Introduce una dirección web para generar tu código QR.</div>
         <div class="qr-card hidden" id="qrCard">
-          <div class="qr-label" id="qrLabel">LINK VIRTUAL</div>
+          <div class="qr-label" id="qrLabel">MEDIOS DIGITALES</div>
           <div id="qrPreview"></div>
           <div class="qr-product-name hidden" id="qrProductName"></div>
           <div class="qr-url" id="qrUrlCaption"></div>
         </div>
+        <div class="preview-3d hidden" id="preview3dPanel">
+          <div class="canvas-badge">VISTA 3D · 360°</div>
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="qr3dCanvas" aria-label="Modelo tridimensional del código QR. Arrastra para girar la pieza en 360 grados."></canvas>
+            <div class="canvas-shadow"></div>
+          </div>
+          <div class="canvas-controls">
+            <button class="canvas-control active" id="autoRotate" type="button" aria-pressed="true">⟳ Giro automático</button>
+            <button class="canvas-control" id="resetView" type="button">↺ Centrar vista</button>
+          </div>
+          <p class="canvas-hint">Arrastra el modelo con el mouse o el dedo para girarlo en cualquier dirección.</p>
+        </div>
       </div>
       <div class="preview-details">
-        <div class="detail"><small>TIPO DE RESULTADO</small><strong id="modeSummary">Link virtual</strong></div>
+        <div class="detail"><small>TIPO DE USO</small><strong id="modeSummary">Medios digitales</strong></div>
         <div class="detail"><small>RESOLUCIÓN QR</small><strong id="qrResolution">—</strong></div>
         <div class="detail"><small>DESTINO</small><strong id="destinationSummary">Sin definir</strong></div>
-        <div class="detail"><small>DIMENSIÓN 3D</small><strong id="physicalSummary">No aplica</strong></div>
+        <div class="detail"><small>TAMAÑO / MODELO</small><strong id="physicalSummary">Digital</strong></div>
       </div>
       <div class="preview-actions">
         <button class="btn btn-secondary" id="downloadPng" type="button" disabled>↓ Descargar PNG</button>
@@ -122,7 +156,7 @@
 
   <footer class="footer">
     <span><a href="../index.html">TOOLBOX ONLINE</a> · QR CREATOR</span>
-    <span>El QR almacena el enlace, no el contenido de la ficha digital.</span>
+    <span>El QR almacena el enlace, no el contenido de la página de destino.</span>
   </footer>
 </main>
 <script src="../assets/js/qr.js" defer></script>
