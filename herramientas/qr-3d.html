@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f2ec">
-  <meta name="description" content="Crea códigos QR para medios digitales, productos físicos o impresión 3D con vista interactiva de 360 grados.">
-  <title>Creador QR — Digital, productos y 3D</title>
+  <meta name="description" content="Crea códigos QR para enlaces, contactos, Wi-Fi, mensajes, redes sociales, documentos y más, con opción de impresión 3D.">
+  <title>Creador QR — 15 tipos de contenido y salida 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="../assets/css/qr-creator.css?v=20261212-webgl5">
+  <link rel="stylesheet" href="../assets/css/qr-creator.css?v=20261212-multitype1">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div>
       <div class="kicker">QR BUILDER / 01</div>
       <h1>Un QR.<br><span>Tres destinos de uso.</span></h1>
-      <p>Elige el uso principal de tu QR. Cuando lo necesites, activa también su adaptación a impresión 3D sin cambiar el enlace ni generar otro código.</p>
+      <p>Elige qué información llevará tu QR y luego decide si lo usarás en medios digitales, productos físicos o impresión 3D.</p>
     </div>
     <div class="hero-aside">GENERACIÓN LOCAL<br>NO REQUIERE CUENTA<br>VISTA 3D INTERACTIVA</div>
   </section>
@@ -62,17 +62,24 @@
         <div class="panel-head">
           <div><div class="step">02 / CONTENIDO DEL QR</div><h2 id="destinationTitle">Enlace que abrirá el código</h2></div>
         </div>
-        <div class="field" id="urlField">
-          <label for="qrUrl">Dirección web <span>OBLIGATORIO</span></label>
-          <input id="qrUrl" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://tusitio.com/mi-enlace">
-          <small id="urlHelp">Introduce la dirección completa que deseas compartir. El QR abrirá este enlace al escanearlo.</small>
-          <small class="field-error">Introduce un dominio válido (ejemplo.com) o una dirección web completa.</small>
+        <div class="content-type-section">
+          <div class="content-type-heading">
+            <span class="step">02 / TIPO DE CONTENIDO</span>
+            <strong>¿Qué información llevará tu QR?</strong>
+          </div>
+          <div class="content-type-grid" id="contentTypeGrid" role="group" aria-label="Selecciona el tipo de contenido del código QR"></div>
+          <div class="content-form-heading">
+            <strong id="contentTypeName">URL</strong>
+            <span id="contentTypeDescription">Abre una página web o enlace normal.</span>
+          </div>
+          <div class="content-field-grid" id="contentFields"></div>
+          <div class="notice-info content-type-note" id="contentTypeNote"></div>
         </div>
 
         <div class="product-options hidden" id="productOptions">
           <div class="section-rule"></div>
           <div class="physical-title">Identificación del producto</div>
-          <p class="physical-description">Estos datos identifican la etiqueta o el diseño. El QR seguirá abriendo la dirección web que escribiste arriba.</p>
+          <p class="physical-description">Estos datos identifican la etiqueta o el diseño. El contenido del QR será el tipo de información que hayas seleccionado.</p>
           <div class="form-grid">
             <div class="field">
               <label for="productName">Nombre del producto <span>OPCIONAL</span></label>
@@ -115,11 +122,11 @@
             <div class="field"><label for="raisedMm">Altura del relieve <span>MM</span></label><input id="raisedMm" type="number" min=".4" max="3" step=".1" value=".8"></div>
             <div class="field"><label for="quietZone">Borde libre <span>MÓDULOS</span></label><input id="quietZone" type="number" min="4" max="8" step="1" value="4"></div>
           </div>
-          <div class="notice-info"><strong>El QR contiene tu enlace web.</strong> Al escanear la pieza impresa, abrirá la ficha digital o página pública que hayas indicado. Los datos de nombre y SKU son solo etiquetas del archivo; no se codifican dentro del QR.</div>
+          <div class="notice-info"><strong>El QR conserva el contenido que seleccionaste.</strong> Puede ser un enlace, texto, contacto, Wi-Fi, calendario u otra modalidad compatible. Los datos de nombre y SKU son solo etiquetas del archivo; no se codifican dentro del QR.</div>
         </div>
 
         <div class="actions">
-          <button class="btn btn-primary btn-full" id="copyUrl" type="button" disabled>Copiar enlace de destino</button>
+          <button class="btn btn-primary btn-full" id="copyUrl" type="button" disabled>Copiar contenido QR</button>
         </div>
       </section>
     </div>
@@ -130,7 +137,7 @@
         <span class="live">ACTUALIZACIÓN EN VIVO</span>
       </div>
       <div class="preview-stage">
-        <div class="empty-preview" id="emptyPreview">Introduce una dirección web para generar tu código QR.</div>
+        <div class="empty-preview" id="emptyPreview">Selecciona un tipo de contenido y completa los campos para generar tu código QR.</div>
         <div class="qr-card hidden" id="qrCard">
           <div class="qr-label" id="qrLabel">MEDIOS DIGITALES</div>
           <div id="qrPreview"></div>
@@ -167,7 +174,7 @@
 
   <footer class="footer">
     <span><a href="../index.html">TOOLBOX ONLINE</a> · QR CREATOR</span>
-    <span>El QR almacena el enlace, no el contenido de la página de destino.</span>
+    <span>El QR almacena el contenido del tipo seleccionado. Algunas modalidades abren una aplicación compatible.</span>
   </footer>
 </main>
 <script src="../assets/js/qr.js?v=20261212-webgl5" defer></script>
