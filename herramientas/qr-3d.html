@@ -8,7 +8,7 @@
   <title>Creador QR — Digital, productos y 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="../assets/css/qr-creator.css?v=20261212-webgl4">
+  <link rel="stylesheet" href="../assets/css/qr-creator.css?v=20261212-webgl5">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 </head>
 <body>
@@ -64,9 +64,9 @@
         </div>
         <div class="field" id="urlField">
           <label for="qrUrl">Dirección web <span>OBLIGATORIO</span></label>
-          <input id="qrUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://tusitio.com/mi-enlace">
+          <input id="qrUrl" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://tusitio.com/mi-enlace">
           <small id="urlHelp">Introduce la dirección completa que deseas compartir. El QR abrirá este enlace al escanearlo.</small>
-          <small class="field-error">Introduce una URL válida que comience con https:// o http://</small>
+          <small class="field-error">Introduce un dominio válido (ejemplo.com) o una dirección web completa.</small>
         </div>
 
         <div class="product-options hidden" id="productOptions">
@@ -170,6 +170,6 @@
     <span>El QR almacena el enlace, no el contenido de la página de destino.</span>
   </footer>
 </main>
-<script src="../assets/js/qr.js?v=20261212-webgl4" defer></script>
+<script src="../assets/js/qr.js?v=20261212-webgl5" defer></script>
 </body>
 </html>
