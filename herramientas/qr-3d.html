@@ -28,7 +28,7 @@
     <div>
       <div class="kicker">QR BUILDER / 01</div>
       <h1>Un QR.<br><span>Tres destinos de uso.</span></h1>
-      <p>Elige dónde vas a utilizar tu código. Puedes compartirlo en medios digitales, incorporarlo a un producto físico o convertirlo en una pieza para impresión 3D con vista interactiva en 360°.</p>
+      <p>Elige el uso principal de tu QR. Cuando lo necesites, activa también su adaptación a impresión 3D sin cambiar el enlace ni generar otro código.</p>
     </div>
     <div class="hero-aside">GENERACIÓN LOCAL<br>NO REQUIERE CUENTA<br>VISTA 3D INTERACTIVA</div>
   </section>
@@ -93,6 +93,17 @@
             <input id="printWidth" type="number" min="10" max="500" step="1" value="35">
             <small>El archivo SVG se exportará con esta medida física.</small>
           </div>
+        </div>
+
+        <div class="three-d-request" id="threeDRequest">
+          <label class="three-d-toggle" for="enable3D">
+            <input id="enable3D" type="checkbox">
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+            <span class="toggle-copy">
+              <strong>También necesito una versión para impresión 3D</strong>
+              <small>Actívala desde medios digitales o productos físicos para generar el mismo QR como pieza tridimensional.</small>
+            </span>
+          </label>
         </div>
 
         <div class="three-d-options hidden" id="threeDOptions">
