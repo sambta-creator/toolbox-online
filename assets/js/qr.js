@@ -563,8 +563,10 @@ function uploadWebGLMesh(mesh) {
     const nz = ux * vy - uy * vx;
     const length = Math.hypot(nx, ny, nz) || 1;
     const normal = [nx / length, ny / length, nz / length];
-    const averageZ = (a[2] + b[2] + c[2]) / 3;
-    const color = colorForFace(normal, averageZ);
+    // La altura original identifica si la cara pertenece al relieve oscuro.
+    // averageZ está centrado para la cámara, por eso no debe usarse aquí.
+    const averageHeight = (triangle[0][2] + triangle[1][2] + triangle[2][2]) / 3;
+    const color = colorForFace(normal, averageHeight);
 
     for (const point of [a, b, c]) {
       positions.set(point, offset);
