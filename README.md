@@ -20,7 +20,7 @@ La portada funciona como catálogo. Cada herramienta tiene su propio archivo HTM
 - `index.html`: portada y catálogo.
 - `herramientas/`: una página independiente por herramienta.
 - `assets/css/styles.css`: estilos compartidos.
-- `assets/js/`: lógica independiente para cada herramienta funcional.
+- `assets/js/`: lógica independiente para cada herramienta funcional y `utils.js` con utilidades compartidas.
 - `privacy.html`: política de privacidad.
 - `.github/workflows/pages.yml`: despliegue automático en GitHub Pages.
 
