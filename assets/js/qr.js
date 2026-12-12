@@ -1,10 +1,12 @@
 const $ = (id) => document.getElementById(id);
-const urlInput = $("qrUrl");
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 
 let currentMatrix = [];
 let currentMode = "digital";
-let currentUrl = "";
+let currentPayload = "";
+let currentCaption = "";
+let currentContentSummary = "";
+let currentContentType = "url";
 let meshCache = null;
 let yaw = -0.62;
 let pitch = 0.62;
@@ -37,6 +39,193 @@ function normalizeUrl(value) {
     return null;
   }
 }
+
+
+const CONTENT_TYPES = [
+{id:"url",label:"URL",icon:"↗",description:"Abre una página web o enlace normal.",note:"Puedes escribir el dominio con o sin https://.",fields:[{id:"targetUrl",label:"Dirección web",required:true,placeholder:"https://ejemplo.com"}]},
+{id:"dynamic",label:"URL dinámica",icon:"⟳",description:"Usa un enlace corto de redirección que puedas cambiar desde el servicio que lo administra.",note:"Pega la URL dinámica que ya te entregó tu proveedor. Este generador crea el QR, pero no aloja ni cambia la redirección.",fields:[{id:"dynamicUrl",label:"URL dinámica de redirección",required:true,placeholder:"https://tu-servicio.com/abc123",full:true}]},
+{id:"landing",label:"Página de destino",icon:"▣",description:"Crea un QR que abra una página de destino o landing page.",note:"La página debe estar publicada en Internet. Aquí se genera el QR que lleva a ella; no se publica una landing page automáticamente.",fields:[{id:"landingUrl",label:"URL pública de la página",required:true,placeholder:"https://ejemplo.com/mi-pagina",full:true}]},
+{id:"text",label:"Texto",icon:"≡",description:"Muestra texto directamente al escanear el código.",note:"El texto queda guardado dentro del QR. No necesitas una página web.",fields:[{id:"qrText",label:"Texto que contendrá el QR",type:"textarea",required:true,placeholder:"Escribe tu mensaje o información.",full:true}]},
+{id:"vcard",label:"vCard",icon:"▤",description:"Comparte una ficha de contacto que se puede guardar en el teléfono.",note:"Un teléfono compatible podrá reconocer los datos del contacto.",fields:[
+{id:"vFirstName",label:"Nombre",required:true,placeholder:"Nombre"},{id:"vLastName",label:"Apellido",required:true,placeholder:"Apellido"},{id:"vOrg",label:"Empresa",placeholder:"Empresa u organización"},{id:"vTitle",label:"Cargo",placeholder:"Cargo"},{id:"vPhone",label:"Teléfono",placeholder:"+57 300 123 4567"},{id:"vEmail",label:"Correo electrónico",type:"email",placeholder:"persona@empresa.com"},{id:"vWebsite",label:"Página web",placeholder:"https://empresa.com",full:true},{id:"vAddress",label:"Dirección",placeholder:"Dirección física",full:true}]},
+{id:"email",label:"Correo electrónico",icon:"✉",description:"Abre la aplicación de correo con destinatario, asunto y mensaje preparados.",note:"El usuario deberá confirmar el envío desde su aplicación de correo.",fields:[
+{id:"emailTo",label:"Correo destinatario",type:"email",required:true,placeholder:"destino@ejemplo.com",full:true},{id:"emailSubject",label:"Asunto",placeholder:"Asunto del correo",full:true},{id:"emailBody",label:"Mensaje",type:"textarea",placeholder:"Escribe el mensaje...",full:true}]},
+{id:"whatsapp",label:"WhatsApp",icon:"◉",description:"Abre una conversación de WhatsApp con un número y un mensaje opcional.",note:"Incluye el indicativo del país. Ejemplo: 573001234567.",fields:[
+{id:"waPhone",label:"Número de WhatsApp",required:true,placeholder:"573001234567",full:true},{id:"waMessage",label:"Mensaje inicial",type:"textarea",placeholder:"Hola, quisiera más información...",full:true}]},
+{id:"wifi",label:"Wi-Fi",icon:"⌁",description:"Permite conectarse a una red Wi-Fi escaneando el QR.",note:"El tipo de seguridad y la contraseña deben coincidir con el router.",fields:[
+{id:"wifiSsid",label:"Nombre de la red (SSID)",required:true,placeholder:"Nombre de tu Wi-Fi",full:true},{id:"wifiSecurity",label:"Seguridad",type:"select",value:"WPA",options:[["WPA","WPA / WPA2 / WPA3"],["WEP","WEP"],["nopass","Sin contraseña"]]},{id:"wifiPassword",label:"Contraseña",type:"password",placeholder:"Contraseña de la red"},{id:"wifiHidden",label:"Red oculta",type:"checkbox",full:true}]},
+{id:"phone",label:"Teléfono",icon:"☎",description:"Abre el marcador telefónico con el número indicado.",note:"La persona decide si realiza la llamada.",fields:[{id:"phoneNumber",label:"Número telefónico",required:true,placeholder:"+57 300 123 4567",full:true}]},
+{id:"sms",label:"SMS",icon:"▰",description:"Prepara un mensaje SMS para el número indicado.",note:"El usuario debe confirmar el envío del SMS en su teléfono.",fields:[
+{id:"smsPhone",label:"Número de destino",required:true,placeholder:"+57 300 123 4567",full:true},{id:"smsMessage",label:"Mensaje",type:"textarea",placeholder:"Escribe el mensaje SMS...",full:true}]},
+{id:"calendar",label:"Calendario",icon:"▦",description:"Guarda los datos de un evento en formato de calendario iCalendar.",note:"Incluye fecha y hora de inicio y finalización. Un teléfono compatible podrá ofrecer agregar el evento.",fields:[
+{id:"eventTitle",label:"Nombre del evento",required:true,placeholder:"Reunión, cita o evento",full:true},{id:"eventLocation",label:"Lugar",placeholder:"Dirección o lugar",full:true},{id:"eventStart",label:"Fecha y hora de inicio",type:"datetime-local",required:true},{id:"eventEnd",label:"Fecha y hora de finalización",type:"datetime-local",required:true},{id:"eventDescription",label:"Descripción",type:"textarea",placeholder:"Detalles del evento...",full:true}]},
+{id:"geo",label:"Geolocalización",icon:"◎",description:"Abre la ubicación geográfica indicada.",note:"Usa coordenadas decimales. Ejemplo: Bogotá 4.7110, -74.0721.",fields:[
+{id:"geoLat",label:"Latitud",type:"number",required:true,placeholder:"4.7110",step:"any"},{id:"geoLng",label:"Longitud",type:"number",required:true,placeholder:"-74.0721",step:"any"},{id:"geoLabel",label:"Nombre del lugar",placeholder:"Nombre o referencia",full:true}]},
+{id:"crypto",label:"Criptomonedas",icon:"₿",description:"Crea un QR con una dirección de recepción de criptomonedas.",note:"Verifica moneda, red y dirección. El QR no verifica pagos ni ejecuta transacciones.",fields:[
+{id:"cryptoCurrency",label:"Criptomoneda",type:"select",value:"BTC",options:[["BTC","Bitcoin (BTC)"],["ETH","Ethereum (ETH)"],["LTC","Litecoin (LTC)"]],full:true},{id:"cryptoAddress",label:"Dirección de recepción",required:true,placeholder:"Dirección de tu billetera",full:true},{id:"cryptoAmount",label:"Cantidad (opcional)",type:"number",placeholder:"0.001",step:"any",full:true}]},
+{id:"pdf",label:"PDF",icon:"▧",description:"Crea un QR que abra un documento PDF.",note:"El archivo debe estar alojado en una dirección pública. El generador no sube ni almacena el PDF.",fields:[{id:"pdfUrl",label:"Enlace público del PDF",required:true,placeholder:"https://ejemplo.com/documento.pdf",full:true}]},
+{id:"social",label:"Redes sociales",icon:"♧",description:"Dirige a un perfil o canal de una red social.",note:"Pega el enlace completo o escribe el usuario del perfil.",fields:[
+{id:"socialNetwork",label:"Red social",type:"select",value:"instagram",options:[["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],["youtube","YouTube"],["x","X"],["linkedin","LinkedIn"],["telegram","Telegram"]],full:true},{id:"socialProfile",label:"Usuario o enlace del perfil",required:true,placeholder:"@usuario o https://...",full:true}]}
+];
+
+function escapeVCard(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/([,;])/g,"\\$1");}
+function escapeWifi(value){return String(value||"").replace(/([\\;,:"])/g,"\\$1");}
+function escapeCalendar(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/([,;])/g,"\\$1");}
+function compactPhone(value){const digits=String(value||"").replace(/\D/g,"");return {digits,international:"+"+digits};}
+function validEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||"").trim());}
+function localDateToIcs(value){const date=new Date(value);if(!Number.isFinite(date.getTime()))return null;return date.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");}
+function decimalToUnits(value,decimals){
+ const raw=String(value||"").trim();if(!/^\d+(\.\d+)?$/.test(raw))return null;
+ const parts=raw.split(".");if((parts[1]||"").length>decimals)return null;
+ const whole=BigInt(parts[0]||"0"),fraction=BigInt(((parts[1]||"")+"0".repeat(decimals)).slice(0,decimals)||"0");
+ return (whole*(10n**BigInt(decimals))+fraction).toString();
+}
+
+function buildContentPayload(){
+ const read=(id)=>{const el=$(id);return el?String(el.type==="checkbox"?el.checked:el.value).trim():"";};
+ const fail=(fieldId,error)=>({error,fieldId});
+ const missing=(fieldId,label)=>({missing:true,missingLabel:label||fieldId});
+ const config=CONTENT_TYPES.find((item)=>item.id===currentContentType)||CONTENT_TYPES[0];
+ for(const field of config.fields){if(field.required&&!read(field.id))return missing(field.id,field.label);}
+ const urlResult=(id,title)=>{
+  const normalized=normalizeUrl(read(id));if(!normalized)return fail(id,"Introduce una dirección web válida.");
+  const parsed=new URL(normalized);
+  return {payload:normalized,summary:parsed.hostname,caption:normalized,status:title+" listo. El QR abrirá la dirección indicada."};
+ };
+ let payload="",summary="",caption="",status="Código QR generado correctamente.";
+ switch(currentContentType){
+ case "url":return urlResult("targetUrl","Enlace");
+ case "dynamic":return urlResult("dynamicUrl","Enlace dinámico");
+ case "landing":return urlResult("landingUrl","Página de destino");
+ case "pdf":return urlResult("pdfUrl","Enlace al PDF");
+ case "text":
+  payload=read("qrText");summary="Texto · "+payload.length+" caracteres";caption=payload.length>70?payload.slice(0,67)+"…":payload;status="QR de texto listo. La información queda guardada dentro del código.";break;
+ case "vcard":{
+  const first=read("vFirstName"),last=read("vLastName"),full=(first+" "+last).trim();
+  const lines=["BEGIN:VCARD","VERSION:3.0","N:"+escapeVCard(last)+";"+escapeVCard(first)+";;;","FN:"+escapeVCard(full)];
+  if(read("vOrg"))lines.push("ORG:"+escapeVCard(read("vOrg")));
+  if(read("vTitle"))lines.push("TITLE:"+escapeVCard(read("vTitle")));
+  if(read("vPhone"))lines.push("TEL;TYPE=CELL:"+escapeVCard(read("vPhone")));
+  if(read("vEmail")){if(!validEmail(read("vEmail")))return fail("vEmail","Escribe un correo válido.");lines.push("EMAIL:"+escapeVCard(read("vEmail")));}
+  if(read("vWebsite")){const site=normalizeUrl(read("vWebsite"));if(!site)return fail("vWebsite","Introduce una página web válida.");lines.push("URL:"+escapeVCard(site));}
+  if(read("vAddress"))lines.push("ADR;TYPE=WORK:;;"+escapeVCard(read("vAddress"))+";;;;");
+  lines.push("END:VCARD");payload=lines.join("\r\n");summary=full;caption="Contacto: "+full;status="vCard listo. El QR contiene la ficha del contacto.";break;
+ }
+ case "email":{
+  const to=read("emailTo");if(!validEmail(to))return fail("emailTo","Escribe un correo destinatario válido.");
+  const params=[];if(read("emailSubject"))params.push("subject="+encodeURIComponent(read("emailSubject")));
+  if(read("emailBody"))params.push("body="+encodeURIComponent(read("emailBody")));
+  payload="mailto:"+to+(params.length?"?"+params.join("&"):"");summary=to;caption="Correo a "+to;status="QR de correo listo. El envío se confirma desde la aplicación de correo.";break;
+ }
+ case "whatsapp":{
+  const phone=compactPhone(read("waPhone"));if(phone.digits.length<8||phone.digits.length>15)return fail("waPhone","Incluye indicativo de país y un número de 8 a 15 dígitos.");
+  payload="https://wa.me/"+phone.digits;if(read("waMessage"))payload+="?text="+encodeURIComponent(read("waMessage"));
+  summary="WhatsApp · "+phone.international;caption="WhatsApp "+phone.international;status="QR de WhatsApp listo. Al escanearlo se abrirá la conversación.";break;
+ }
+ case "wifi":{
+  const ssid=read("wifiSsid"),security=read("wifiSecurity")||"WPA",password=read("wifiPassword");
+  if(security!=="nopass"&&!password)return missing("wifiPassword","la contraseña de la red");
+  if(security==="nopass"&&password)return fail("wifiPassword","Una red sin contraseña debe dejar este campo vacío.");
+  payload="WIFI:T:"+security+";S:"+escapeWifi(ssid)+";P:"+escapeWifi(password)+";H:"+($("wifiHidden").checked?"true":"false")+";;";
+  summary="Wi-Fi · "+ssid;caption="Red Wi-Fi: "+ssid;status="QR Wi-Fi listo. Comprueba que los datos coincidan con tu router.";break;
+ }
+ case "phone":{
+  const phone=compactPhone(read("phoneNumber"));if(phone.digits.length<7||phone.digits.length>15)return fail("phoneNumber","Escribe un número de 7 a 15 dígitos.");
+  payload="tel:"+phone.international;summary=phone.international;caption="Llamar a "+phone.international;status="QR telefónico listo. El teléfono abrirá el marcador.";break;
+ }
+ case "sms":{
+  const phone=compactPhone(read("smsPhone"));if(phone.digits.length<7||phone.digits.length>15)return fail("smsPhone","Escribe un número de 7 a 15 dígitos.");
+  payload="SMSTO:"+phone.international+":"+read("smsMessage");summary="SMS · "+phone.international;caption="SMS a "+phone.international;status="QR de SMS listo. El mensaje deberá confirmarse en el teléfono.";break;
+ }
+ case "calendar":{
+  const start=localDateToIcs(read("eventStart")),end=localDateToIcs(read("eventEnd"));
+  if(!start)return fail("eventStart","Selecciona una fecha y hora de inicio válida.");
+  if(!end)return fail("eventEnd","Selecciona una fecha y hora final válida.");
+  if(new Date(read("eventEnd")).getTime()<=new Date(read("eventStart")).getTime())return fail("eventEnd","La finalización debe ser posterior al inicio.");
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Toolbox Online//QR Creator//ES","CALSCALE:GREGORIAN","BEGIN:VEVENT","UID:"+Date.now()+"@toolbox-online","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z"),"DTSTART:"+start,"DTEND:"+end,"SUMMARY:"+escapeCalendar(read("eventTitle"))];
+  if(read("eventLocation"))lines.push("LOCATION:"+escapeCalendar(read("eventLocation")));
+  if(read("eventDescription"))lines.push("DESCRIPTION:"+escapeCalendar(read("eventDescription")));
+  lines.push("END:VEVENT","END:VCALENDAR");payload=lines.join("\r\n");summary=read("eventTitle");caption="Evento: "+read("eventTitle");status="QR de calendario listo. Un dispositivo compatible podrá agregar el evento.";break;
+ }
+ case "geo":{
+  const lat=Number(read("geoLat")),lng=Number(read("geoLng"));
+  if(!Number.isFinite(lat)||lat<-90||lat>90)return fail("geoLat","La latitud debe estar entre -90 y 90.");
+  if(!Number.isFinite(lng)||lng<-180||lng>180)return fail("geoLng","La longitud debe estar entre -180 y 180.");
+  payload="geo:"+lat+","+lng;if(read("geoLabel"))payload+="?q="+lat+","+lng+"("+encodeURIComponent(read("geoLabel"))+")";
+  summary=read("geoLabel")||(lat+", "+lng);caption="Ubicación: "+summary;status="QR de geolocalización listo.";break;
+ }
+ case "crypto":{
+  const currency=read("cryptoCurrency")||"BTC",address=read("cryptoAddress"),amount=read("cryptoAmount");
+  if(/\s/.test(address)||address.length<8)return fail("cryptoAddress","Revisa la dirección de recepción.");
+  if(amount&&(!/^\d+(\.\d+)?$/.test(amount)||Number(amount)<=0))return fail("cryptoAmount","La cantidad debe ser mayor que cero.");
+  if(currency==="BTC")payload="bitcoin:"+address+(amount?"?amount="+encodeURIComponent(amount):"");
+  else if(currency==="LTC")payload="litecoin:"+address+(amount?"?amount="+encodeURIComponent(amount):"");
+  else{if(amount){const wei=decimalToUnits(amount,18);if(!wei)return fail("cryptoAmount","Para ETH usa máximo 18 decimales.");payload="ethereum:"+address+"?value="+wei;}else payload="ethereum:"+address;}
+  summary=currency+" · "+address.slice(0,10)+"…";caption="Recepción "+currency+": "+address.slice(0,18)+"…";status="QR de criptomoneda listo. Verifica la red y la dirección antes de compartirlo.";break;
+ }
+ case "social":{
+  const network=read("socialNetwork")||"instagram",profile=read("socialProfile");
+  let url=/^https?:\/\//i.test(profile)||profile.includes(".")?normalizeUrl(profile):null;
+  if(!url){
+   const handle=profile.replace(/^@/,"").trim();
+   if(!/^[a-zA-Z0-9._-]{1,80}$/.test(handle))return fail("socialProfile","Escribe un usuario válido o pega el enlace del perfil.");
+   const paths={instagram:"https://www.instagram.com/"+handle+"/",facebook:"https://www.facebook.com/"+handle,tiktok:"https://www.tiktok.com/@"+handle,youtube:"https://www.youtube.com/@"+handle,x:"https://x.com/"+handle,linkedin:"https://www.linkedin.com/in/"+handle,telegram:"https://t.me/"+handle};
+   url=paths[network];
+  }
+  if(!url)return fail("socialProfile","No se pudo construir el enlace del perfil.");
+  payload=url;summary=network.charAt(0).toUpperCase()+network.slice(1);caption=summary+": "+url;status="QR de redes sociales listo. El código abrirá el perfil seleccionado.";break;
+ }
+ default:return {missing:true,missingLabel:"los campos de esta modalidad"};
+ }
+ return {payload,summary,caption,status};
+}
+
+function renderContentTypePicker(){
+ const grid=$("contentTypeGrid");grid.innerHTML="";
+ CONTENT_TYPES.forEach((type)=>{
+  const button=document.createElement("button");button.type="button";button.className="content-type-option";
+  button.dataset.contentType=type.id;button.setAttribute("aria-pressed",String(type.id===currentContentType));
+  const icon=document.createElement("span");icon.className="content-type-icon";icon.textContent=type.icon;
+  const label=document.createElement("span");label.className="content-type-label";label.textContent=type.label;
+  button.append(icon,label);button.addEventListener("click",()=>setContentType(type.id));grid.appendChild(button);
+ });
+}
+function renderContentFields(){
+ const config=CONTENT_TYPES.find((item)=>item.id===currentContentType)||CONTENT_TYPES[0],container=$("contentFields");
+ container.innerHTML="";
+ config.fields.forEach((field)=>{
+  const wrapper=document.createElement("div");wrapper.className="field content-field"+(field.full?" field-full":"");
+  let input;
+  if(field.type==="checkbox"){
+   const checkboxLabel=document.createElement("label");checkboxLabel.className="content-checkbox-label";
+   input=document.createElement("input");input.type="checkbox";input.id=field.id;input.name=field.id;
+   checkboxLabel.append(input,document.createTextNode(field.label));wrapper.appendChild(checkboxLabel);wrapper.classList.add("checkbox-field");
+  }else{
+   const label=document.createElement("label");label.htmlFor=field.id;label.textContent=field.label+(field.required?" *":" (opcional)");wrapper.appendChild(label);
+   if(field.type==="textarea"){input=document.createElement("textarea");input.rows=3;}
+   else if(field.type==="select"){
+    input=document.createElement("select");
+    (field.options||[]).forEach((option)=>{const item=document.createElement("option");item.value=option[0];item.textContent=option[1];input.appendChild(item);});
+    input.value=field.value||(field.options[0]&&field.options[0][0])||"";
+   }else{input=document.createElement("input");input.type=field.type||"text";}
+   input.id=field.id;input.name=field.id;if(field.placeholder)input.placeholder=field.placeholder;
+   if(field.required)input.required=true;if(field.step)input.step=field.step;
+   if(field.type==="number")input.inputMode="decimal";if(field.type==="email")input.autocomplete="email";
+   wrapper.appendChild(input);
+  }
+  const error=document.createElement("small");error.className="field-error";error.id=field.id+"Error";wrapper.appendChild(error);
+  container.appendChild(wrapper);
+ });
+ $("contentTypeDescription").textContent=config.description;
+ $("contentTypeNote").textContent=config.note;
+ $("contentTypeName").textContent=config.label;
+}
+function setContentType(typeId){
+ if(!CONTENT_TYPES.some((item)=>item.id===typeId))return;
+ currentContentType=typeId;renderContentTypePicker();renderContentFields();updatePreview();
+}
+$("contentFields").addEventListener("input",updatePreview);
+$("contentFields").addEventListener("change",updatePreview);
 
 function setStatus(message, isError = false) {
   const status = $("qrStatus");
@@ -72,16 +261,7 @@ function setMode(mode) {
   $("threeDOptions").classList.toggle("hidden", !wants3D);
   $("downloadStl").classList.toggle("hidden", !wants3D);
 
-  $("destinationTitle").textContent = is3dMode
-    ? "Enlace que abrirá el QR de la pieza"
-    : isProduct
-      ? "Enlace que abrirá el QR del producto"
-      : "Enlace que abrirá el código";
-  $("urlHelp").textContent = is3dMode
-    ? "Pega la dirección pública que deseas abrir al escanear el QR fabricado en 3D."
-    : isProduct
-      ? "Pega la dirección pública de la ficha, catálogo o información del producto."
-      : "Introduce la dirección completa que deseas compartir en medios digitales.";
+  $("destinationTitle").textContent = "Contenido que llevará el código QR";
   $("qrLabel").textContent = isProduct ? "PRODUCTO FÍSICO" : "MEDIOS DIGITALES";
   $("previewTitle").textContent = wants3D ? "Vista tridimensional del QR" : "Tu código QR";
   const baseMode = is3dMode ? "Impresión 3D" : isProduct ? "Productos físicos" : "Medios digitales";
@@ -118,9 +298,9 @@ function getDimensions() {
 }
 
 function getFileStem() {
-  const raw = currentMode === "digital"
-    ? "qr-digital"
-    : ($("productName").value || $("productSku").value || (currentMode === "3d" ? "qr-impresion-3d" : "qr-producto"));
+  const isPhysical = currentMode === "product" || currentMode === "3d";
+  const productLabel = isPhysical ? ($("productName").value || $("productSku").value) : "";
+  const raw = productLabel || ("qr-" + currentContentType + "-" + currentMode);
   const safe = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
   return safe || "codigo-qr";
@@ -154,7 +334,7 @@ function updateModeLabels() {
   const productName = $("productName").value.trim();
   $("qrProductName").textContent = productName;
   $("qrProductName").classList.toggle("hidden", !isProduct || !productName);
-  $("qrUrlCaption").textContent = currentUrl.length > 54 ? currentUrl.slice(0, 51) + "…" : currentUrl;
+  $("qrUrlCaption").textContent = currentCaption.length > 70 ? currentCaption.slice(0, 67) + "…" : currentCaption;
 
   const baseMode = currentMode === "3d" ? "Impresión 3D" : isProduct ? "Productos físicos" : "Medios digitales";
   $("modeSummary").textContent = wants3D && currentMode !== "3d" ? `${baseMode} + 3D` : baseMode;
@@ -170,94 +350,55 @@ function updateModeLabels() {
   }
 }
 
-function updatePreview() {
-  const normalized = normalizeUrl(urlInput.value);
-  const hasInput = urlInput.value.trim().length > 0;
-  const urlField = $("urlField");
-  urlField.classList.toggle("invalid", hasInput && !normalized);
-  urlInput.setAttribute("aria-invalid", String(hasInput && !normalized));
-  currentUrl = normalized || "";
 
-  if (!normalized) {
-    currentMatrix = [];
-    meshCache = null;
-    stopAnimationLoop();
-    $("emptyPreview").classList.remove("hidden");
-    $("qrCard").classList.add("hidden");
-    $("preview3dPanel").classList.add("hidden");
-    $("destinationSummary").textContent = "Sin definir";
-    $("qrResolution").textContent = "—";
-    $("physicalSummary").textContent = has3DOutput()
-      ? "Pendiente 3D"
-      : currentMode === "product" ? "Pendiente" : "Digital";
-    $("downloadPng").disabled = true;
-    $("downloadSvg").disabled = true;
-    $("downloadStl").disabled = true;
-    $("copyUrl").disabled = true;
-
-    if (hasInput) setStatus("La dirección no parece una URL web válida. Escribe un dominio como ejemplo.com o una dirección https://.", true);
-    else setStatus("Esperando una dirección web.");
-    return;
+function updatePreview(){
+ const result=buildContentPayload();
+ currentPayload=result.payload||"";currentCaption=result.caption||"";currentContentSummary=result.summary||"";
+ $("contentFields").querySelectorAll(".field").forEach((field)=>field.classList.remove("invalid"));
+ $("contentFields").querySelectorAll(".field-error").forEach((field)=>field.textContent="");
+ if(!currentPayload){
+  currentMatrix=[];meshCache=null;stopAnimationLoop();
+  $("emptyPreview").classList.remove("hidden");$("qrCard").classList.add("hidden");$("preview3dPanel").classList.add("hidden");
+  $("destinationSummary").textContent="Sin definir";$("qrResolution").textContent="—";
+  $("physicalSummary").textContent=has3DOutput()?"Pendiente 3D":currentMode==="product"?"Pendiente":"Digital";
+  $("downloadPng").disabled=true;$("downloadSvg").disabled=true;$("downloadStl").disabled=true;$("copyUrl").disabled=true;
+  if(result.fieldId){
+   const input=$(result.fieldId),wrapper=input&&input.closest(".field");
+   if(wrapper){wrapper.classList.add("invalid");const error=$(result.fieldId+"Error");if(error)error.textContent=result.error;}
+   $("emptyPreview").textContent=result.error;setStatus(result.error,true);
+  }else{
+   $("emptyPreview").textContent=result.error||("Completa "+(result.missingLabel||"los campos obligatorios")+" para generar el QR.");
+   setStatus(result.error||"Esperando la información del QR.",!!result.error);
   }
-
-  if (typeof qrcode !== "function") {
-    setStatus("No se cargó la librería QR. Comprueba tu conexión e inténtalo de nuevo.", true);
-    return;
+  return;
+ }
+ if(typeof qrcode!=="function"){setStatus("No se cargó la librería QR. Comprueba tu conexión e inténtalo de nuevo.",true);return;}
+ try{
+  const qr=qrcode(0,"M");qr.addData(currentPayload);qr.make();
+  const count=qr.getModuleCount();
+  currentMatrix=Array.from({length:count},(_,row)=>Array.from({length:count},(_,col)=>qr.isDark(row,col)));
+  $("emptyPreview").classList.add("hidden");
+  $("destinationSummary").textContent=currentContentSummary||CONTENT_TYPES.find((item)=>item.id===currentContentType).label;
+  $("qrResolution").textContent=count+" × "+count;
+  $("downloadPng").disabled=false;$("downloadSvg").disabled=false;$("copyUrl").disabled=false;
+  const wants3D=has3DOutput();
+  $("qrCard").classList.toggle("hidden",wants3D);$("preview3dPanel").classList.toggle("hidden",!wants3D);
+  if(wants3D){
+   meshCache=buildSolidTriangles();$("downloadStl").disabled=false;updateModeLabels();render3D();
+   if(webglRenderer)startAnimationLoop();
+   setStatus(result.status+" Vista 3D lista para girar y exportar a STL.");
+  }else{
+   meshCache=null;stopAnimationLoop();$("qrPreview").innerHTML=buildQrSvg(currentMatrix,getQuietZone(),12);
+   updateModeLabels();$("downloadStl").disabled=true;setStatus(result.status);
   }
-
-  try {
-    const qr = qrcode(0, "M");
-    qr.addData(normalized);
-    qr.make();
-    const count = qr.getModuleCount();
-    currentMatrix = Array.from({ length: count }, (_, row) =>
-      Array.from({ length: count }, (_, col) => qr.isDark(row, col))
-    );
-
-    // La URL quedó validada y el QR se generó: limpiar cualquier aviso rojo anterior.
-    $("urlField").classList.remove("invalid");
-    urlInput.setAttribute("aria-invalid", "false");
-    $("emptyPreview").classList.add("hidden");
-    $("destinationSummary").textContent = new URL(normalized).hostname;
-    $("qrResolution").textContent = `${count} × ${count}`;
-    $("downloadPng").disabled = false;
-    $("downloadSvg").disabled = false;
-    $("copyUrl").disabled = false;
-
-    const wants3D = has3DOutput();
-    $("qrCard").classList.toggle("hidden", wants3D);
-    $("preview3dPanel").classList.toggle("hidden", !wants3D);
-
-    if (wants3D) {
-      meshCache = buildSolidTriangles();
-      $("downloadStl").disabled = false;
-      updateModeLabels();
-      render3D();
-      startAnimationLoop();
-      setStatus(currentMode === "3d"
-        ? "Modelo 3D listo. Arrástralo para girarlo o pausa el giro automático."
-        : "Versión 3D preparada además de tu QR original. El enlace se mantiene igual en ambos formatos.");
-    } else {
-      meshCache = null;
-      stopAnimationLoop();
-      $("qrPreview").innerHTML = buildQrSvg(currentMatrix, getQuietZone(), 12);
-      updateModeLabels();
-      $("downloadStl").disabled = true;
-      setStatus(currentMode === "product"
-        ? "QR listo para etiqueta, empaque o material impreso. El SVG conserva el tamaño físico elegido."
-        : "QR listo para compartir en medios digitales.");
-    }
-  } catch (error) {
-    currentMatrix = [];
-    meshCache = null;
-    $("emptyPreview").classList.remove("hidden");
-    $("qrCard").classList.add("hidden");
-    $("preview3dPanel").classList.add("hidden");
-    $("downloadPng").disabled = true;
-    $("downloadSvg").disabled = true;
-    $("downloadStl").disabled = true;
-    setStatus("No se pudo generar el código QR. Comprueba el contenido del enlace e inténtalo de nuevo.", true);
-  }
+ }catch(error){
+  console.error("QR generation:",error);currentMatrix=[];meshCache=null;
+  $("emptyPreview").classList.remove("hidden");
+  $("emptyPreview").textContent="No se pudo generar este QR. Puede que el contenido supere la capacidad máxima del código.";
+  $("qrCard").classList.add("hidden");$("preview3dPanel").classList.add("hidden");
+  $("downloadPng").disabled=true;$("downloadSvg").disabled=true;$("downloadStl").disabled=true;$("copyUrl").disabled=true;
+  setStatus("No se pudo generar el QR. Reduce el contenido o revisa los datos.",true);
+ }
 }
 
 function downloadBlob(blob, filename) {
@@ -276,7 +417,7 @@ function downloadBlob(blob, filename) {
 }
 
 function downloadQr(type) {
-  if (!currentMatrix.length || !currentUrl) return;
+  if (!currentMatrix.length || !currentPayload) return;
   const quiet = getQuietZone();
   let physicalMm = null;
 
@@ -698,7 +839,7 @@ function updateRotationButton() {
 }
 
 function downloadStl() {
-  if (!has3DOutput() || !currentMatrix.length || !currentUrl) return;
+  if (!has3DOutput() || !currentMatrix.length || !currentPayload) return;
   if (!meshCache) meshCache = buildSolidTriangles();
 
   const triangles = meshCache.triangles;
@@ -725,18 +866,16 @@ function downloadStl() {
   }
 
   downloadBlob(new Blob([buffer], { type: "model/stl" }), `${getFileStem()}-qr-3d.stl`);
-  setStatus("Modelo STL generado. El archivo contiene el mismo enlace que ves en la ficha de destino.");
+  setStatus("Modelo STL generado con el contenido del tipo de QR seleccionado.");
 }
 
 $("copyUrl").addEventListener("click", async () => {
-  if (!currentUrl) return;
+  if (!currentPayload) return;
   try {
-    await navigator.clipboard.writeText(currentUrl);
-    setStatus("Enlace copiado al portapapeles.");
+    await navigator.clipboard.writeText(currentPayload);
+    setStatus("Contenido del QR copiado al portapapeles.");
   } catch {
-    urlInput.focus();
-    urlInput.select();
-    setStatus("Seleccionamos el enlace; cópialo con Ctrl+C.", true);
+    setStatus("El navegador no permitió copiar automáticamente el contenido.", true);
   }
 });
 
@@ -750,23 +889,20 @@ $("enable3D").addEventListener("change", () => {
   const baseMode = currentMode === "product" ? "Productos físicos" : "Medios digitales";
   $("modeSummary").textContent = has3DOutput() ? `${baseMode} + 3D` : baseMode;
   $("physicalSummary").textContent = has3DOutput() ? "Pendiente 3D" : currentMode === "product" ? "Pendiente" : "Digital";
-  if (currentUrl) updatePreview();
+  if (currentPayload) updatePreview();
   else if (has3DOutput()) startAnimationLoop();
   else stopAnimationLoop();
 });
-urlInput.addEventListener("input", updatePreview);
-urlInput.addEventListener("change", updatePreview);
 
 ["productName","productSku","printWidth"].forEach((id) => {
   $(id).addEventListener("input", () => {
-    if (!currentUrl) return;
     updatePreview();
   });
 });
 
 ["moduleMm","baseMm","raisedMm","quietZone"].forEach((id) => {
   $(id).addEventListener("input", () => {
-    if (has3DOutput() && currentUrl) {
+    if (has3DOutput() && currentPayload) {
       meshCache = buildSolidTriangles();
       updateModeLabels();
       render3D();
@@ -828,5 +964,7 @@ document.addEventListener("visibilitychange", () => {
   else if (has3DOutput() && currentMatrix.length && autoRotateEnabled) startAnimationLoop();
 });
 
+renderContentTypePicker();
+renderContentFields();
 updateRotationButton();
 setMode("digital");
