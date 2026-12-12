@@ -30,3 +30,12 @@ La portada funciona como catálogo. Cada herramienta tiene su propio archivo HTM
 El sitio se publica automáticamente en GitHub Pages al actualizar la rama `main`.
 
 URL: https://sambta-creator.github.io/toolbox-online/
+
+
+## Creador QR: link virtual y producto físico
+
+La página `herramientas/qr-3d.html` ofrece dos modalidades:
+- **Link virtual:** genera el QR y permite descargarlo en PNG o SVG.
+- **Producto físico:** utiliza el mismo enlace de destino, muestra los datos de identificación del artículo y permite exportar un STL para impresión 3D.
+
+El QR del objeto físico no contiene los datos escritos en el formulario: contiene la URL pública de la ficha digital indicada por el usuario. Por eso la ficha debe existir y ser accesible antes de fabricar el artículo.
