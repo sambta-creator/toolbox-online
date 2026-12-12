@@ -335,28 +335,32 @@ function buildSolidTriangles() {
   const triangles = [];
   const point = (x, y, z) => [x * module, y * module, z];
 
+  // Cara inferior orientada hacia fuera (-Z), para que el renderizador pueda
+  // descartar correctamente las caras que quedan detrás del modelo.
   addQuad(triangles,
-    point(0, gridSize, 0),
-    point(gridSize, gridSize, 0),
+    point(0, 0, 0),
     point(gridSize, 0, 0),
-    point(0, 0, 0)
+    point(gridSize, gridSize, 0),
+    point(0, gridSize, 0)
   );
 
   for (let y = 0; y < gridSize; y++) {
     for (let x = 0; x < gridSize; x++) {
       const h = topHeight[y][x];
       const x0 = x, x1 = x + 1, y0 = y, y1 = y + 1;
-      addQuad(triangles, point(x0,y0,h), point(x1,y0,h), point(x1,y1,h), point(x0,y1,h));
+      // Superficie superior orientada hacia fuera (+Z).
+      addQuad(triangles, point(x0,y0,h), point(x0,y1,h), point(x1,y1,h), point(x1,y0,h));
 
       const north = y > 0 ? topHeight[y-1][x] : 0;
       const east = x < gridSize-1 ? topHeight[y][x+1] : 0;
       const south = y < gridSize-1 ? topHeight[y+1][x] : 0;
       const west = x > 0 ? topHeight[y][x-1] : 0;
 
-      if (h > north) addQuad(triangles, point(x0,y0,north), point(x1,y0,north), point(x1,y0,h), point(x0,y0,h));
-      if (h > east) addQuad(triangles, point(x1,y0,east), point(x1,y1,east), point(x1,y1,h), point(x1,y0,h));
-      if (h > south) addQuad(triangles, point(x1,y1,south), point(x0,y1,south), point(x0,y1,h), point(x1,y1,h));
-      if (h > west) addQuad(triangles, point(x0,y1,west), point(x0,y0,west), point(x0,y0,h), point(x0,y1,h));
+      // Paredes laterales con normales hacia el exterior del sólido.
+      if (h > north) addQuad(triangles, point(x0,y0,h), point(x1,y0,h), point(x1,y0,north), point(x0,y0,north));
+      if (h > east) addQuad(triangles, point(x1,y0,h), point(x1,y1,h), point(x1,y1,east), point(x1,y0,east));
+      if (h > south) addQuad(triangles, point(x1,y1,h), point(x0,y1,h), point(x0,y1,south), point(x1,y1,south));
+      if (h > west) addQuad(triangles, point(x0,y1,h), point(x0,y0,h), point(x0,y0,west), point(x0,y1,west));
     }
   }
 
@@ -385,14 +389,15 @@ function render3D() {
   const rect = canvas.getBoundingClientRect();
   const width = Math.max(260, rect.width || 420);
   const height = Math.max(220, rect.height || 330);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // Evita sobrecargar el repintado en pantallas de alta densidad.
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
 
   if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
   }
 
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", { alpha: true });
   if (!context) return;
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, width, height);
@@ -401,37 +406,48 @@ function render3D() {
   const focal = Math.min(width, height) * 1.35;
   const centerX = width / 2;
   const centerY = height * .49;
+  const transformed = [];
 
-  const transformed = meshCache.triangles.map((triangle) => {
-    const points = triangle.map((point) => rotatePoint(point, meshCache));
-    const averageDepth = (points[0][2] + points[1][2] + points[2][2]) / 3;
-    const projected = points.map((point) => {
-      const perspective = focal / (distance - point[2]);
-      return [centerX + point[0] * perspective, centerY - point[1] * perspective];
-    });
-    return { original: triangle, points, projected, depth: averageDepth };
-  });
-
-  transformed.sort((a, b) => a.depth - b.depth);
-
-  for (const face of transformed) {
-    const [a, b, c] = face.original;
+  // Solo se proyectan caras visibles. El render anterior pintaba también las
+  // caras posteriores y las ordenaba como si fueran visibles, produciendo
+  // parches grises y "capas" al girar el QR.
+  for (const triangle of meshCache.triangles) {
+    const points = [
+      rotatePoint(triangle[0], meshCache),
+      rotatePoint(triangle[1], meshCache),
+      rotatePoint(triangle[2], meshCache)
+    ];
+    const [a, b, c] = points;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const nx = uy * vz - uz * vy;
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     const normalLength = Math.hypot(nx, ny, nz) || 1;
-    const topFacing = nz / normalLength;
-    const averageZ = (a[2] + b[2] + c[2]) / 3;
+    const normalZ = nz / normalLength;
 
+    // La cámara mira desde +Z: se descartan caras traseras y caras de canto.
+    if (normalZ <= 0.0001) continue;
+
+    const averageDepth = (a[2] + b[2] + c[2]) / 3;
+    const modelZ = (triangle[0][2] + triangle[1][2] + triangle[2][2]) / 3;
+    const projected = points.map((point) => {
+      const perspective = focal / (distance - point[2]);
+      return [centerX + point[0] * perspective, centerY - point[1] * perspective];
+    });
+
+    transformed.push({ projected, depth: averageDepth, normalZ, modelZ });
+  }
+
+  // Painter's algorithm: primero lo más alejado y al final lo más cercano.
+  transformed.sort((a, b) => a.depth - b.depth);
+
+  for (const face of transformed) {
     let fill;
-    if (topFacing > .72) {
-      fill = averageZ > meshCache.base + meshCache.raised * .55 ? "#26352d" : "#f5f3ea";
-    } else if (averageZ > meshCache.base * .5) {
-      fill = topFacing < -.72 ? "#d5d3c9" : "#78866c";
+    if (face.normalZ > .72) {
+      fill = face.modelZ > meshCache.base + meshCache.raised * .55 ? "#26352d" : "#f5f3ea";
     } else {
-      fill = "#586750";
+      fill = face.modelZ > meshCache.base * .5 ? "#718268" : "#56664f";
     }
 
     context.beginPath();
@@ -441,26 +457,32 @@ function render3D() {
     context.closePath();
     context.fillStyle = fill;
     context.fill();
-    context.strokeStyle = "rgba(28,38,30,.10)";
-    context.lineWidth = .45;
-    context.stroke();
   }
 }
 
 function startAnimationLoop() {
-  if (animationFrame || !has3DOutput() || !currentMatrix.length) return;
+  if (animationFrame || !has3DOutput() || !currentMatrix.length || !autoRotateEnabled) return;
+  lastFrameTime = 0;
+
   const animate = (time) => {
-    if (!has3DOutput()) {
+    if (!has3DOutput() || !autoRotateEnabled) {
       animationFrame = 0;
       return;
     }
-    if (autoRotateEnabled && !dragging && time - lastFrameTime > 50) {
-      yaw += .008;
-      render3D();
+
+    if (!lastFrameTime) lastFrameTime = time;
+    const elapsed = time - lastFrameTime;
+    if (elapsed >= 33) {
       lastFrameTime = time;
+      if (!dragging) {
+        // Velocidad basada en tiempo, no en cantidad de fotogramas.
+        yaw += Math.min(elapsed, 66) * 0.00016;
+        render3D();
+      }
     }
     animationFrame = window.requestAnimationFrame(animate);
   };
+
   animationFrame = window.requestAnimationFrame(animate);
 }
 
@@ -555,6 +577,7 @@ $("autoRotate").addEventListener("click", () => {
   autoRotateEnabled = !autoRotateEnabled;
   updateRotationButton();
   if (autoRotateEnabled && has3DOutput()) startAnimationLoop();
+  else stopAnimationLoop();
 });
 
 $("resetView").addEventListener("click", () => {
@@ -597,6 +620,11 @@ canvasWrap.addEventListener("lostpointercapture", () => {
 
 window.addEventListener("resize", () => {
   if (has3DOutput() && currentMatrix.length) render3D();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopAnimationLoop();
+  else if (has3DOutput() && currentMatrix.length && autoRotateEnabled) startAnimationLoop();
 });
 
 updateRotationButton();
