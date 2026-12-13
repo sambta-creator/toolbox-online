@@ -8,14 +8,14 @@
   <title>Creador QR — 15 tipos de contenido y salida 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="../assets/css/qr-creator.css?v=20261213-minimal1">
+  <link rel="stylesheet" href="../assets/css/qr-creator.css?v=20261213-simple2">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 </head>
 <body>
 <header class="appbar">
   <a class="brand" href="../index.html">
     <span class="brand-mark">Q</span>
-    <span class="brand-copy">QR CREATOR<small>DIGITAL · PRODUCTOS · 3D</small></span>
+    <span class="brand-copy">QR CREATOR<small>TOOLBOX ONLINE</small></span>
   </a>
   <div class="header-links">
     <a href="../index.html#herramientas">Todas las herramientas</a>
@@ -26,47 +26,42 @@
 <main class="shell">
   <section class="hero">
     <div>
-      <div class="kicker">QR BUILDER / 01</div>
-      <h1>Un QR.<br><span>Tres destinos de uso.</span></h1>
-      <p>Elige qué información llevará tu QR y luego decide si lo usarás en medios digitales, productos físicos o impresión 3D.</p>
+      <div class="kicker">CREADOR DE CÓDIGOS QR</div>
+      <h1>Crea tu código QR.</h1>
+      <p>Elige qué información compartir y cómo quieres utilizar el código.</p>
     </div>
-    <div class="hero-aside">GENERACIÓN LOCAL<br>NO REQUIERE CUENTA<br>VISTA 3D INTERACTIVA</div>
   </section>
 
   <section class="workspace">
     <div class="column">
       <section class="panel">
         <div class="panel-head">
-          <div><div class="step">01 / TIPO DE USO</div><h2>¿Dónde utilizarás tu código QR?</h2></div>
+          <div><div class="step">FORMATO DE SALIDA</div><h2>¿Cómo utilizarás tu QR?</h2></div>
         </div>
         <div class="mode-grid mode-grid-three" role="group" aria-label="Selecciona el destino de uso">
           <button class="mode-option active" type="button" data-mode="digital" aria-pressed="true">
             <span class="mode-icon">↗</span>
             <strong>Medios digitales</strong>
-            <small>Redes sociales, páginas web, presentaciones y contenido digital.</small>
+            <small>PNG o SVG para compartir en pantalla.</small>
           </button>
           <button class="mode-option" type="button" data-mode="product" aria-pressed="false">
             <span class="mode-icon">▣</span>
             <strong>Productos físicos</strong>
-            <small>Etiquetas, empaques, tarjetas, placas y material impreso.</small>
+            <small>Etiqueta, tarjeta o empaque impreso.</small>
           </button>
           <button class="mode-option" type="button" data-mode="3d" aria-pressed="false">
             <span class="mode-icon">⬡</span>
             <strong>Impresión 3D</strong>
-            <small>Relieve físico, modelo STL y visualización giratoria en 360°.</small>
+            <small>Modelo STL con relieve para fabricar.</small>
           </button>
         </div>
       </section>
 
       <section class="panel">
         <div class="panel-head">
-          <div><div class="step">02 / CONTENIDO DEL QR</div><h2 id="destinationTitle">Enlace que abrirá el código</h2></div>
+          <div><div class="step">CONTENIDO</div><h2 id="destinationTitle">¿Qué llevará tu QR?</h2></div>
         </div>
         <div class="content-type-section">
-          <div class="content-type-heading">
-            <span class="step">CONTENIDO QR</span>
-            <strong>¿Qué información llevará tu QR?</strong>
-          </div>
           <div class="content-type-grid" id="contentTypeGrid" role="group" aria-label="Selecciona el tipo de contenido del código QR"></div>
           <div class="content-form-heading">
             <strong id="contentTypeName">URL</strong>
@@ -93,7 +88,7 @@
         </div>
 
         <div class="print-options hidden" id="printOptions">
-          <div class="step">03 / CONFIGURACIÓN DE IMPRESIÓN</div>
+          <div class="step">TAMAÑO DE IMPRESIÓN</div>
           <p class="physical-description">Define el tamaño físico al que quieres imprimir el QR. Para conservar la nitidez, descarga SVG cuando lo envíes a imprenta.</p>
           <div class="field">
             <label for="printWidth">Ancho del QR <span>MILÍMETROS</span></label>
@@ -102,19 +97,8 @@
           </div>
         </div>
 
-        <div class="three-d-request" id="threeDRequest">
-          <label class="three-d-toggle" for="enable3D">
-            <input id="enable3D" type="checkbox">
-            <span class="toggle-track" aria-hidden="true"><span></span></span>
-            <span class="toggle-copy">
-              <strong>También necesito una versión para impresión 3D</strong>
-              <small>Actívala desde medios digitales o productos físicos para generar el mismo QR como pieza tridimensional.</small>
-            </span>
-          </label>
-        </div>
-
         <div class="three-d-options hidden" id="threeDOptions">
-          <div class="step">03 / MEDIDAS DE FABRICACIÓN 3D</div>
+          <div class="step">MEDIDAS 3D</div>
           <p class="physical-description">Ajusta la base y la altura del relieve. El modelo de la vista previa se actualizará con estas medidas.</p>
           <div class="dimension-grid">
             <div class="field"><label for="moduleMm">Ancho del módulo <span>MM</span></label><input id="moduleMm" type="number" min=".7" max="3" step=".1" value="1.2"></div>
@@ -133,16 +117,13 @@
 
     <section class="panel preview-panel">
       <div class="preview-top">
-        <div><div class="step">04 / VISTA PREVIA</div><h2 id="previewTitle">Tu código QR</h2></div>
-        <span class="live">ACTUALIZACIÓN EN VIVO</span>
+        <div><div class="step">VISTA PREVIA</div><h2>Código QR</h2></div>
       </div>
       <div class="preview-stage">
         <div class="empty-preview" id="emptyPreview">Selecciona un tipo de contenido y completa los campos para generar tu código QR.</div>
         <div class="qr-card hidden" id="qrCard">
-          <div class="qr-label" id="qrLabel">MEDIOS DIGITALES</div>
           <div id="qrPreview"></div>
           <div class="qr-product-name hidden" id="qrProductName"></div>
-          <div class="qr-url" id="qrUrlCaption"></div>
         </div>
         <div class="preview-3d hidden" id="preview3dPanel">
           <div class="canvas-badge">VISTA 3D · 360°</div>
@@ -158,25 +139,24 @@
         </div>
       </div>
       <div class="preview-details">
-        <div class="detail"><small>TIPO DE USO</small><strong id="modeSummary">Medios digitales</strong></div>
-        <div class="detail"><small>RESOLUCIÓN QR</small><strong id="qrResolution">—</strong></div>
-        <div class="detail"><small>DESTINO</small><strong id="destinationSummary">Sin definir</strong></div>
-        <div class="detail"><small>TAMAÑO / MODELO</small><strong id="physicalSummary">Digital</strong></div>
+        <div class="detail"><small>RESOLUCIÓN</small><strong id="qrResolution">—</strong></div>
+        <div class="detail"><small>CONTENIDO</small><strong id="destinationSummary">Sin definir</strong></div>
+        <div class="detail"><small>DIMENSIONES</small><strong id="physicalSummary">—</strong></div>
       </div>
       <div class="preview-actions">
         <button class="btn btn-secondary" id="downloadPng" type="button" disabled>↓ Descargar PNG</button>
         <button class="btn btn-secondary" id="downloadSvg" type="button" disabled>↓ Descargar SVG</button>
         <button class="btn btn-primary btn-full hidden" id="downloadStl" type="button" disabled>⬡ Descargar modelo STL 3D</button>
       </div>
-      <p class="status-line" id="qrStatus" role="status" aria-live="polite">Esperando una dirección web.</p>
+      <p class="status-line" id="qrStatus" role="status" aria-live="polite">Selecciona el contenido para generar tu código QR.</p>
     </section>
   </section>
 
   <footer class="footer">
     <span><a href="../index.html">TOOLBOX ONLINE</a> · QR CREATOR</span>
-    <span>El QR almacena el contenido del tipo seleccionado. Algunas modalidades abren una aplicación compatible.</span>
+    <span>El QR contiene la información que seleccionaste.</span>
   </footer>
 </main>
-<script src="../assets/js/qr.js?v=20261212-webgl5" defer></script>
+<script src="../assets/js/qr.js?v=20261213-simple2" defer></script>
 </body>
 </html>
