@@ -19,21 +19,38 @@ let lastFrameTime = 0;
 
 function normalizeUrl(value) {
   let raw = String(value ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
-  if (!raw) return null;
+  if (!raw || /[\u0000-\u0020\u007F\\\\]/.test(raw)) return null;
 
-  // Permite pegar dominios con o sin protocolo (por ejemplo, www.ejemplo.com).
-  // Solo se aceptan direcciones web HTTP/HTTPS, que son las que puede abrir un QR.
-  const scheme = raw.match(/^([a-z][a-z0-9+.-]*):/i);
-  if (scheme) {
-    if (!["http", "https"].includes(scheme[1].toLowerCase())) return null;
-  } else {
-    raw = raw.startsWith("//") ? "https:" + raw : "https://" + raw;
-  }
+  const explicitScheme = raw.match(/^([a-z][a-z0-9+.-]*):\\/\\//i);
+  if (explicitScheme && !["http", "https"].includes(explicitScheme[1].toLowerCase())) return null;
+
+  if (raw.startsWith("//")) raw = "https:" + raw;
+  else if (!explicitScheme) raw = "https://" + raw;
 
   try {
     const url = new URL(raw);
     if (!["http:", "https:"].includes(url.protocol) || !url.hostname) return null;
-    if (/\s/.test(url.hostname)) return null;
+    if (url.username || url.password) return null;
+
+    const hostname = url.hostname.toLowerCase();
+    if (hostname.startsWith("[") && hostname.endsWith("]")) return url.href;
+
+    const domain = hostname.endsWith(".") ? hostname.slice(0, -1) : hostname;
+    if (!domain || domain.length > 253 || domain.includes("..")) return null;
+
+    const labels = domain.split(".");
+    const isIpv4 = labels.length === 4 &&
+      labels.every((part) => /^\\d{1,3}$/.test(part) && Number(part) <= 255);
+    if (isIpv4) return url.href;
+
+    if (labels.length < 2) return null;
+    if (labels.some((part) =>
+      part.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(part)
+    )) return null;
+
+    const tld = labels[labels.length - 1];
+    if (!/^(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/i.test(tld)) return null;
+
     return url.href;
   } catch {
     return null;
