@@ -19,9 +19,9 @@ let lastFrameTime = 0;
 
 function normalizeUrl(value) {
   let raw = String(value ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
-  if (!raw || /[\u0000-\u0020\u007F\\\\]/.test(raw)) return null;
+  if (!raw || /[\u0000-\u0020\u007F\\]/.test(raw)) return null;
 
-  const explicitScheme = raw.match(/^([a-z][a-z0-9+.-]*):\\/\\//i);
+  const explicitScheme = raw.match(/^([a-z][a-z0-9+.-]*):\/\//i);
   if (explicitScheme && !["http", "https"].includes(explicitScheme[1].toLowerCase())) return null;
 
   if (raw.startsWith("//")) raw = "https:" + raw;
@@ -40,7 +40,7 @@ function normalizeUrl(value) {
 
     const labels = domain.split(".");
     const isIpv4 = labels.length === 4 &&
-      labels.every((part) => /^\\d{1,3}$/.test(part) && Number(part) <= 255);
+      labels.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
     if (isIpv4) return url.href;
 
     if (labels.length < 2) return null;
