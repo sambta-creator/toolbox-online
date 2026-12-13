@@ -257,7 +257,6 @@ function setMode(mode) {
   $("threeDOptions").classList.toggle("hidden", !wants3D);
   $("downloadStl").classList.toggle("hidden", !wants3D);
 
-  $("destinationTitle").textContent = "¿Qué llevará tu QR?";
 
   if (wants3D) {
     $("downloadPng").textContent = "↓ Descargar QR PNG";
