@@ -1,24 +1,3 @@
-// Elimina el encabezado antiguo si aparece en una copia de la estructura anterior.
-function removeLegacyContentHeader() {
-  const normalize = (value) => String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-  const oldLabels = ["02 / contenido del qr", "contenido que llevara el codigo qr"];
-
-  document.querySelectorAll(".panel-head, .step, h1, h2, h3").forEach((element) => {
-    const label = normalize(element.textContent);
-    if (!oldLabels.some((oldLabel) => label.includes(oldLabel))) return;
-    const wrapper = element.closest(".panel-head");
-    if (wrapper) wrapper.remove();
-    else element.remove();
-  });
-}
-
-removeLegacyContentHeader();
-
 const $ = (id) => document.getElementById(id);
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 
