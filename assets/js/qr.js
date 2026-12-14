@@ -441,7 +441,8 @@ function buildContentPayload() {
       };
       if (!hosts[network]) return fail("socialNetwork", "Selecciona una red social válida.");
       const looksLikeUrl = /^(?:https?:\/\/|\/\/|www\.)/i.test(profile) ||
-        /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/:?#]|$)/i.test(profile);
+        /^(?:[a-z0-9-]+\.)+[a-z]{2,}[/:?#]/i.test(profile) ||
+        hosts[network].includes(profile.toLowerCase());
       let url = "";
       if (looksLikeUrl) {
         url = normalizeUrl(profile);
