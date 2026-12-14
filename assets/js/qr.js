@@ -1111,16 +1111,84 @@ function buildSolidTriangles() {
     bevel: bevelMm
   };
 
-  // WebGL and STL both reflect Y. Orient every face outward after that transform.
+  // Make adjacent triangles traverse every shared edge in opposite directions.
+  // Edge incidence alone is not enough: STL slicers also need consistent winding.
+  const vertexKey = (p) => p.map((value) => Math.round(value * 1e6)).join(",");
+  const edgeMap = new Map();
+  triangles.forEach((triangle, faceIndex) => {
+    const keys = triangle.map(vertexKey);
+    for (const [from, to] of [[0, 1], [1, 2], [2, 0]]) {
+      const a = keys[from], b = keys[to];
+      const key = a < b ? a + "|" + b : b + "|" + a;
+      const direction = a < b ? 1 : -1;
+      if (!edgeMap.has(key)) edgeMap.set(key, []);
+      edgeMap.get(key).push({ faceIndex, direction });
+    }
+  });
+
+  const adjacency = Array.from({ length: triangles.length }, () => []);
+  for (const [edge, faces] of edgeMap) {
+    if (faces.length !== 2) {
+      throw new Error("La malla 3D contiene una arista abierta o compartida por más de dos caras.");
+    }
+    const [left, right] = faces;
+    adjacency[left.faceIndex].push({
+      faceIndex: right.faceIndex,
+      sameDirection: left.direction === right.direction
+    });
+    adjacency[right.faceIndex].push({
+      faceIndex: left.faceIndex,
+      sameDirection: left.direction === right.direction
+    });
+  }
+
+  const flips = new Int8Array(triangles.length);
+  for (let start = 0; start < triangles.length; start++) {
+    if (flips[start]) continue;
+    flips[start] = 1;
+    const stack = [start];
+    while (stack.length) {
+      const current = stack.pop();
+      for (const neighbor of adjacency[current]) {
+        const expected = neighbor.sameDirection ? -flips[current] : flips[current];
+        if (flips[neighbor.faceIndex] === 0) {
+          flips[neighbor.faceIndex] = expected;
+          stack.push(neighbor.faceIndex);
+        } else if (flips[neighbor.faceIndex] !== expected) {
+          throw new Error("La orientación de la malla 3D no es coherente.");
+        }
+      }
+    }
+  }
+  for (let i = 0; i < triangles.length; i++) {
+    if (flips[i] < 0) {
+      const swap = triangles[i][1];
+      triangles[i][1] = triangles[i][2];
+      triangles[i][2] = swap;
+    }
+  }
+
+  // Reflect Y once for export, then force the exterior winding to be positive.
   const toOutputPoint = (p) => [p[0], mesh.height - p[1], p[2]];
   let signedVolume = 0;
   for (const triangle of triangles) {
     const [a, b, c] = triangle.map(toOutputPoint);
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    if (Math.hypot(nx, ny, nz) < 1e-9) {
+      throw new Error("La malla 3D contiene triángulos degenerados.");
+    }
     signedVolume += (
       a[0] * (b[1] * c[2] - b[2] * c[1]) +
       a[1] * (b[2] * c[0] - b[0] * c[2]) +
       a[2] * (b[0] * c[1] - b[1] * c[0])
     ) / 6;
+  }
+  if (!Number.isFinite(signedVolume) || Math.abs(signedVolume) < 1e-8) {
+    throw new Error("La malla 3D tiene un volumen inválido.");
   }
   if (signedVolume < 0) {
     for (const triangle of triangles) {
