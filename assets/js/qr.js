@@ -513,7 +513,7 @@ function renderContentFields(){
    }else{input=document.createElement("input");input.type=field.type||"text";}
    input.id=field.id;input.name=field.id;if(field.placeholder)input.placeholder=field.placeholder;
    if(field.required)input.required=true;if(field.step)input.step=field.step;
-   if(field.type==="number")input.inputMode="decimal";if(field.type==="email")input.autocomplete="email";
+   if(field.type==="number")input.inputMode="decimal";if(field.type==="email")input.autocomplete="email";if(field.type==="tel")input.autocomplete="tel";
    wrapper.appendChild(input);
   }
   const error=document.createElement("small");error.className="field-error";error.id=field.id+"Error";wrapper.appendChild(error);
@@ -603,9 +603,16 @@ function getQuietZone() {
   return has3DOutput() ? getDimensions().quiet : 4;
 }
 
-function buildQrSvg(matrix, quiet = 4, cell = 16, physicalMm = null) {
+function escapeSvgText(value) {
+  return String(value || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
+function buildQrSvg(matrix, quiet = 4, cell = 16, physicalMm = null, labelText = "") {
   const count = matrix.length;
-  const size = (count + quiet * 2) * cell;
+  const qrSize = (count + quiet * 2) * cell;
+  const label = String(labelText || "").trim();
+  const labelHeight = label ? cell * 2.4 : 0;
+  const viewHeight = qrSize + labelHeight;
   let path = "";
 
   for (let row = 0; row < count; row++) {
@@ -613,149 +620,241 @@ function buildQrSvg(matrix, quiet = 4, cell = 16, physicalMm = null) {
       if (!matrix[row][col]) continue;
       const x = (col + quiet) * cell;
       const y = (row + quiet) * cell;
-      path += `M${x} ${y}h${cell}v${cell}h-${cell}z`;
+      path += "M" + x + " " + y + "h" + cell + "v" + cell + "h-" + cell + "z";
     }
   }
 
-  const physicalSize = physicalMm ? `width="${physicalMm}mm" height="${physicalMm}mm"` : `width="${size}" height="${size}"`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" ${physicalSize} shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${path}" fill="#111"/></svg>`;
+  const physicalWidth = physicalMm ? 'width="' + physicalMm + 'mm"' : 'width="' + qrSize + '"';
+  const physicalHeight = physicalMm
+    ? 'height="' + (physicalMm * viewHeight / qrSize).toFixed(2) + 'mm"'
+    : 'height="' + viewHeight + '"';
+  const labelSvg = label
+    ? '<text x="' + (qrSize / 2) + '" y="' + (qrSize + cell * 1.65) + '" text-anchor="middle" font-family="Arial, sans-serif" font-size="' + (cell * 1.05) + '" font-weight="600" fill="#111" textLength="' + (qrSize - cell * 2) + '" lengthAdjust="spacingAndGlyphs">' + escapeSvgText(label) + '</text>'
+    : "";
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + qrSize + " " + viewHeight + '" ' + physicalWidth + " " + physicalHeight + ' shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + path + '" fill="#111"/>' + labelSvg + "</svg>";
+}
+
+function show2DPreviewFallback() {
+  if (!currentMatrix.length) return;
+  $("preview3dPanel").classList.add("hidden");
+  $("qrCard").classList.remove("hidden");
+  $("qrPreview").innerHTML = buildQrSvg(currentMatrix, getQuietZone(), 12);
 }
 
 function updateModeLabels() {
   const isProduct = currentMode === "product";
   const wants3D = has3DOutput();
-  const productName = $("productName").value.trim();
-  $("qrProductName").textContent = productName;
-  $("qrProductName").classList.toggle("hidden", !isProduct || !productName);
-
+  const productLabel = $("productName").value.trim() || $("productSku").value.trim();
+  $("qrProductName").textContent = productLabel;
+  $("qrProductName").classList.toggle("hidden", !isProduct || !productLabel);
 
   if (wants3D) {
     const d = getDimensions();
     const side = (currentMatrix.length + d.quiet * 2) * d.module;
-    $("physicalSummary").textContent = `${side.toFixed(1)} × ${side.toFixed(1)} mm`;
+    $("physicalSummary").textContent = side.toFixed(1) + " × " + side.toFixed(1) + " mm";
   } else {
     $("physicalSummary").textContent = isProduct
-      ? `${clampNumber($("printWidth").value, 10, 500, 35)} mm de ancho`
+      ? clampNumber($("printWidth").value, 10, 500, 35) + " mm de ancho"
       : "Digital";
   }
 }
 
-
-function updatePreview(){
- const result=buildContentPayload();
- currentPayload=result.payload||"";currentCaption=result.caption||"";currentContentSummary=result.summary||"";
- $("contentFields").querySelectorAll(".field").forEach((field)=>field.classList.remove("invalid"));
- $("contentFields").querySelectorAll(".field-error").forEach((field)=>field.textContent="");
- if(!currentPayload){
-  currentMatrix=[];meshCache=null;stopAnimationLoop();
-  $("emptyPreview").classList.remove("hidden");$("qrCard").classList.add("hidden");$("preview3dPanel").classList.add("hidden");
-  $("destinationSummary").textContent="Sin definir";$("qrResolution").textContent="—";
-  $("physicalSummary").textContent=has3DOutput()?"Pendiente 3D":currentMode==="product"?"Pendiente":"Digital";
-  $("downloadPng").disabled=true;$("downloadSvg").disabled=true;$("downloadStl").disabled=true;$("copyUrl").disabled=true;
-  if(result.fieldId){
-   const input=$(result.fieldId),wrapper=input&&input.closest(".field");
-   if(wrapper){wrapper.classList.add("invalid");const error=$(result.fieldId+"Error");if(error)error.textContent=result.error;}
-   $("emptyPreview").textContent=result.error;setStatus(result.error,true);
-  }else{
-   $("emptyPreview").textContent=result.error||("Completa "+(result.missingLabel||"los campos obligatorios")+" para generar el QR.");
-   setStatus(result.error||"Esperando la información del QR.",!!result.error);
-  }
-  return;
- }
- if(typeof qrcode!=="function"){setStatus("No se cargó la librería QR. Comprueba tu conexión e inténtalo de nuevo.",true);return;}
- try{
-  const qr=qrcode(0,"M");qr.addData(currentPayload);qr.make();
-  const count=qr.getModuleCount();
-  currentMatrix=Array.from({length:count},(_,row)=>Array.from({length:count},(_,col)=>qr.isDark(row,col)));
-  $("emptyPreview").classList.add("hidden");
-  $("destinationSummary").textContent=currentContentSummary||CONTENT_TYPES.find((item)=>item.id===currentContentType).label;
-  $("qrResolution").textContent=count+" × "+count;
-  $("downloadPng").disabled=false;$("downloadSvg").disabled=false;$("copyUrl").disabled=false;
-  const wants3D=has3DOutput();
-  $("qrCard").classList.toggle("hidden",wants3D);$("preview3dPanel").classList.toggle("hidden",!wants3D);
-  if(wants3D){
-   meshCache=buildSolidTriangles();$("downloadStl").disabled=false;updateModeLabels();render3D();
-   if(webglRenderer)startAnimationLoop();
-   setStatus(result.status+" Vista 3D lista para girar y exportar a STL.");
-  }else{
-   meshCache=null;stopAnimationLoop();$("qrPreview").innerHTML=buildQrSvg(currentMatrix,getQuietZone(),12);
-   updateModeLabels();$("downloadStl").disabled=true;setStatus(result.status);
-  }
- }catch(error){
-  console.error("QR generation:",error);currentMatrix=[];meshCache=null;
+function clearQrOutput(message, isError = false) {
+  currentPayload = "";
+  currentCaption = "";
+  currentContentSummary = "";
+  currentMatrix = [];
+  meshCache = null;
+  stopAnimationLoop();
   $("emptyPreview").classList.remove("hidden");
-  $("emptyPreview").textContent="No se pudo generar este QR. Puede que el contenido supere la capacidad máxima del código.";
-  $("qrCard").classList.add("hidden");$("preview3dPanel").classList.add("hidden");
-  $("downloadPng").disabled=true;$("downloadSvg").disabled=true;$("downloadStl").disabled=true;$("copyUrl").disabled=true;
-  setStatus("No se pudo generar el QR. Reduce el contenido o revisa los datos.",true);
- }
+  $("emptyPreview").textContent = message;
+  $("qrCard").classList.add("hidden");
+  $("preview3dPanel").classList.add("hidden");
+  $("qrPreview").innerHTML = "";
+  $("qrProductName").textContent = "";
+  $("qrProductName").classList.add("hidden");
+  $("destinationSummary").textContent = "Sin definir";
+  $("qrResolution").textContent = "—";
+  $("physicalSummary").textContent = has3DOutput() ? "Pendiente 3D" : currentMode === "product" ? "Pendiente" : "Digital";
+  $("downloadPng").disabled = true;
+  $("downloadSvg").disabled = true;
+  $("downloadStl").disabled = true;
+  $("copyUrl").disabled = true;
+  setStatus(message, isError);
+}
+
+function updatePreview() {
+  const result = buildContentPayload();
+  currentPayload = result.payload || "";
+  currentCaption = result.caption || "";
+  currentContentSummary = result.summary || "";
+  $("contentFields").querySelectorAll(".field").forEach((field) => field.classList.remove("invalid"));
+  $("contentFields").querySelectorAll(".field-error").forEach((field) => field.textContent = "");
+
+  if (!currentPayload) {
+    const message = result.error || ("Completa " + (result.missingLabel || "los campos obligatorios") + " para generar el QR.");
+    clearQrOutput(message, !!result.error || !!result.missing);
+    if (result.fieldId) {
+      const input = $(result.fieldId);
+      const wrapper = input && input.closest(".field");
+      if (wrapper) {
+        wrapper.classList.add("invalid");
+        const error = $(result.fieldId + "Error");
+        if (error) error.textContent = result.error || message;
+      }
+    }
+    return;
+  }
+
+  if (typeof qrcode !== "function") {
+    clearQrOutput("No se cargó la librería QR. Comprueba tu conexión e inténtalo de nuevo.", true);
+    return;
+  }
+
+  try {
+    const qr = qrcode(0, "M");
+    qr.addData(currentPayload);
+    qr.make();
+    const count = qr.getModuleCount();
+    if (!Number.isInteger(count) || count < 1) throw new Error("La librería QR devolvió una matriz vacía.");
+
+    currentMatrix = Array.from({ length: count }, (_, row) =>
+      Array.from({ length: count }, (_, col) => !!qr.isDark(row, col))
+    );
+    if (!currentMatrix.length || currentMatrix.some((row) => row.length !== count)) {
+      throw new Error("La matriz QR no tiene dimensiones válidas.");
+    }
+
+    $("emptyPreview").classList.add("hidden");
+    $("destinationSummary").textContent = currentContentSummary || CONTENT_TYPES.find((item) => item.id === currentContentType).label;
+    $("qrResolution").textContent = count + " × " + count;
+    $("downloadPng").disabled = false;
+    $("downloadSvg").disabled = false;
+    $("copyUrl").disabled = false;
+
+    if (has3DOutput()) {
+      meshCache = buildSolidTriangles();
+      if (!meshCache.triangles.length) throw new Error("No se pudo construir la geometría 3D.");
+      $("downloadStl").disabled = false;
+      updateModeLabels();
+      const rendered3D = render3D();
+      if (rendered3D) {
+        $("qrCard").classList.add("hidden");
+        $("preview3dPanel").classList.remove("hidden");
+        startAnimationLoop();
+        setStatus(result.status + " Vista 3D lista para girar y exportar a STL.");
+      } else {
+        show2DPreviewFallback();
+        setStatus("Este navegador no pudo mostrar la vista 3D. El QR 2D y la descarga STL siguen disponibles.", true);
+      }
+    } else {
+      meshCache = null;
+      stopAnimationLoop();
+      $("preview3dPanel").classList.add("hidden");
+      $("qrCard").classList.remove("hidden");
+      $("qrPreview").innerHTML = buildQrSvg(currentMatrix, getQuietZone(), 12);
+      $("downloadStl").disabled = true;
+      updateModeLabels();
+      setStatus(result.status);
+    }
+  } catch (error) {
+    console.error("QR generation:", error);
+    clearQrOutput("No se pudo generar este QR. Reduce el contenido o revisa los datos.", true);
+  }
 }
 
 function downloadBlob(blob, filename) {
   if (!blob) {
     setStatus("No fue posible preparar el archivo para descargar.", true);
-    return;
+    return false;
   }
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  try {
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    return true;
+  } catch (error) {
+    console.error("QR download:", error);
+    setStatus("El navegador no permitió preparar la descarga.", true);
+    return false;
+  }
 }
 
 function downloadQr(type) {
-  if (!currentMatrix.length || !currentPayload) return;
+  if (!currentMatrix.length || !currentPayload || !["png", "svg"].includes(type)) return;
   const quiet = getQuietZone();
   let physicalMm = null;
-
   if (currentMode === "product" && !has3DOutput()) {
     physicalMm = clampNumber($("printWidth").value, 10, 500, 35);
   } else if (has3DOutput()) {
-    const d = getDimensions();
-    physicalMm = (currentMatrix.length + d.quiet * 2) * d.module;
+    const dimensions = getDimensions();
+    physicalMm = (currentMatrix.length + dimensions.quiet * 2) * dimensions.module;
   }
 
-  const svgText = buildQrSvg(currentMatrix, quiet, 24, type === "svg" ? physicalMm : null);
+  const productLabel = currentMode === "product"
+    ? ($("productName").value.trim() || $("productSku").value.trim())
+    : "";
+  const svgText = buildQrSvg(currentMatrix, quiet, 24, type === "svg" ? physicalMm : null, productLabel);
   const stem = getFileStem();
 
   if (type === "svg") {
-    downloadBlob(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }), `${stem}.svg`);
-    setStatus(physicalMm
-      ? `SVG preparado con un ancho físico de ${physicalMm} mm.`
-      : "Archivo SVG vectorial preparado.");
+    if (downloadBlob(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }), stem + ".svg")) {
+      setStatus(physicalMm
+        ? "SVG preparado. El QR tiene un ancho físico de " + physicalMm + " mm."
+        : "Archivo SVG vectorial preparado.");
+    }
     return;
   }
 
-  const image = new Image();
-  const objectUrl = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml" }));
-  image.onload = () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width * 2;
-    canvas.height = image.height * 2;
-    const context = canvas.getContext("2d");
-    if (!context) {
+  let objectUrl = "";
+  try {
+    const image = new Image();
+    objectUrl = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml" }));
+    image.onload = () => {
+      const imageWidth = image.naturalWidth || image.width;
+      const imageHeight = image.naturalHeight || image.height;
+      if (!imageWidth || !imageHeight) {
+        URL.revokeObjectURL(objectUrl);
+        setStatus("No se pudo calcular el tamaño de la imagen PNG.", true);
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(imageWidth * 2);
+      canvas.height = Math.ceil(imageHeight * 2);
+      const context = canvas.getContext("2d");
+      if (!context) {
+        URL.revokeObjectURL(objectUrl);
+        setStatus("No se pudo preparar la imagen PNG.", true);
+        return;
+      }
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingEnabled = false;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(objectUrl);
-      setStatus("No se pudo preparar la imagen PNG.", true);
-      return;
-    }
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.imageSmoothingEnabled = false;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(objectUrl);
-    canvas.toBlob((blob) => {
-      downloadBlob(blob, `${stem}.png`);
-      setStatus("Archivo PNG preparado.");
-    }, "image/png");
-  };
-  image.onerror = () => {
-    URL.revokeObjectURL(objectUrl);
-    setStatus("No se pudo convertir el QR a PNG.", true);
-  };
-  image.src = objectUrl;
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setStatus("El navegador no pudo convertir el QR a PNG.", true);
+          return;
+        }
+        if (downloadBlob(blob, stem + ".png")) setStatus("Archivo PNG preparado.");
+      }, "image/png");
+    };
+    image.onerror = () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setStatus("No se pudo convertir el QR a PNG.", true);
+    };
+    image.src = objectUrl;
+  } catch (error) {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    console.error("QR PNG:", error);
+    setStatus("Ocurrió un error al preparar la imagen PNG.", true);
+  }
 }
 
 function addTriangle(triangles, a, b, c) {
