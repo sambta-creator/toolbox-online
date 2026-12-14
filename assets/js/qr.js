@@ -789,7 +789,7 @@ function updatePreview() {
 
   if (!currentPayload) {
     const message = result.error || ("Completa " + (result.missingLabel || "los campos obligatorios") + " para generar el QR.");
-    clearQrOutput(message, !!result.error || !!result.missing);
+    clearQrOutput(message, !!result.error);
     if (result.fieldId) {
       const input = $(result.fieldId);
       const wrapper = input && input.closest(".field");
