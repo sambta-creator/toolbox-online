@@ -4,24 +4,22 @@ Generador de códigos QR publicado con GitHub Pages.
 
 ## Acceso
 
-La portada del proyecto abre directamente el generador:
-
 https://sambta-creator.github.io/toolbox-online/
 
 Página del generador:
-
 https://sambta-creator.github.io/toolbox-online/herramientas/qr-3d.html
 
 ## Funciones
 
-QR Creator codifica 15 tipos de contenido:
-- URL, URL dinámica externa y páginas de destino.
-- Texto, vCard y correo electrónico.
-- WhatsApp, Wi-Fi, teléfono y SMS.
+QR Creator genera 12 tipos de contenido:
+- URL: cualquier enlace público, incluidas páginas web, landing pages, documentos PDF y enlaces de redirección de servicios externos.
+- Texto y vCard.
+- Correo electrónico, WhatsApp, Wi-Fi, teléfono y SMS.
 - Calendario y geolocalización.
 - Direcciones de criptomonedas.
-- Enlaces a documentos PDF.
 - Perfiles de redes sociales.
+
+El generador crea el código QR a partir del contenido indicado. No crea ni aloja páginas web, documentos, cuentas de redirección ni servicios externos.
 
 ## Formatos de salida
 

@@ -61,8 +61,6 @@ function normalizeUrl(value) {
 
 const CONTENT_TYPES = [
 {id:"url",label:"URL",icon:"↗",description:"Webs, tiendas, videos, formularios y cualquier página con enlace.",note:"Puedes escribir el dominio con o sin https://.",fields:[{id:"targetUrl",label:"Dirección web",required:true,placeholder:"https://ejemplo.com"}]},
-{id:"dynamic",label:"URL dinámica",icon:"⟳",description:"Campañas y promociones: permite cambiar el destino usando un servicio externo.",note:"Pega la URL dinámica que ya te entregó tu proveedor. Este generador crea el QR, pero no aloja ni cambia la redirección.",fields:[{id:"dynamicUrl",label:"URL dinámica de redirección",required:true,placeholder:"https://tu-servicio.com/abc123",full:true}]},
-{id:"landing",label:"Página de destino",icon:"▣",description:"Promociona productos o servicios, recibe clientes y comparte formularios o reservas.",note:"La página debe estar publicada en Internet. Aquí se genera el QR que lleva a ella; no se publica una landing page automáticamente.",fields:[{id:"landingUrl",label:"URL pública de la página",required:true,placeholder:"https://ejemplo.com/mi-pagina",full:true}]},
 {id:"text",label:"Texto",icon:"≡",description:"Comparte instrucciones, horarios, datos o mensajes que se muestran sin abrir una web.",note:"El texto queda guardado dentro del QR. No necesitas una página web.",fields:[{id:"qrText",label:"Texto que contendrá el QR",type:"textarea",required:true,placeholder:"Escribe tu mensaje o información.",full:true}]},
 {id:"vcard",label:"vCard",icon:"▤",description:"Tarjeta de presentación digital con nombre, empresa, cargo, teléfono y correo.",note:"Un teléfono compatible podrá reconocer los datos del contacto.",fields:[
 {id:"vFirstName",label:"Nombre",required:true,placeholder:"Nombre"},{id:"vLastName",label:"Apellido",required:true,placeholder:"Apellido"},{id:"vOrg",label:"Empresa",placeholder:"Empresa u organización"},{id:"vTitle",label:"Cargo",placeholder:"Cargo"},{id:"vPhone",label:"Teléfono",type:"tel",placeholder:"+57 300 123 4567"},{id:"vEmail",label:"Correo electrónico",type:"email",placeholder:"persona@empresa.com"},{id:"vWebsite",label:"Página web",placeholder:"https://empresa.com",full:true},{id:"vAddress",label:"Dirección",placeholder:"Dirección física",full:true}]},
@@ -81,7 +79,6 @@ const CONTENT_TYPES = [
 {id:"geoLat",label:"Latitud",type:"number",required:true,placeholder:"4.7110",step:"any"},{id:"geoLng",label:"Longitud",type:"number",required:true,placeholder:"-74.0721",step:"any"},{id:"geoLabel",label:"Nombre del lugar",placeholder:"Nombre o referencia",full:true}]},
 {id:"crypto",label:"Criptomonedas",icon:"₿",description:"Comparte una dirección para recibir Bitcoin, Ethereum o Litecoin.",note:"Verifica moneda, red y dirección. El QR no verifica pagos ni ejecuta transacciones.",fields:[
 {id:"cryptoCurrency",label:"Criptomoneda",type:"select",value:"BTC",options:[["BTC","Bitcoin (BTC)"],["ETH","Ethereum (ETH)"],["LTC","Litecoin (LTC)"]],full:true},{id:"cryptoAddress",label:"Dirección de recepción",required:true,placeholder:"Dirección de tu billetera",full:true},{id:"cryptoAmount",label:"Cantidad (opcional)",type:"number",placeholder:"0.001",step:"any",full:true}]},
-{id:"pdf",label:"PDF",icon:"▧",description:"Comparte catálogos, menús, manuales, listas de precios o documentos PDF.",note:"El archivo debe estar alojado en una dirección pública. El generador no sube ni almacena el PDF.",fields:[{id:"pdfUrl",label:"Enlace público del PDF",required:true,placeholder:"https://ejemplo.com/documento.pdf",full:true}]},
 {id:"social",label:"Redes sociales",icon:"♧",description:"Dirige a perfiles y canales de Instagram, Facebook, TikTok, YouTube, X o LinkedIn.",note:"Pega el enlace completo o escribe el usuario del perfil.",fields:[
 {id:"socialNetwork",label:"Red social",type:"select",value:"instagram",options:[["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],["youtube","YouTube"],["x","X"],["linkedin","LinkedIn"],["telegram","Telegram"]],full:true},{id:"socialProfile",label:"Usuario o enlace del perfil",required:true,placeholder:"@usuario o https://...",full:true}]}
 ];
@@ -329,9 +326,6 @@ function buildContentPayload() {
   let payload = "", summary = "", caption = "", status = "Código QR generado correctamente.";
   switch (currentContentType) {
     case "url": return urlResult("targetUrl", "Enlace");
-    case "dynamic": return urlResult("dynamicUrl", "Enlace dinámico");
-    case "landing": return urlResult("landingUrl", "Página de destino");
-    case "pdf": return urlResult("pdfUrl", "Enlace al PDF");
 
     case "text": {
       payload = readRaw("qrText");
