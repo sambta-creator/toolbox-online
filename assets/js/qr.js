@@ -810,7 +810,8 @@ function updatePreview() {
 
   try {
     const qr = qrcode(0, "M");
-    qr.addData(currentPayload);
+    if (/[^\x00-\x7F]/.test(currentPayload)) qr.addData(26, "ECI");
+    qr.addData(currentPayload, "Byte");
     qr.make();
     const count = qr.getModuleCount();
     if (!Number.isInteger(count) || count < 1 || count > 177) {
