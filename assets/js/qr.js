@@ -717,7 +717,9 @@ function updatePreview() {
     qr.addData(currentPayload);
     qr.make();
     const count = qr.getModuleCount();
-    if (!Number.isInteger(count) || count < 1) throw new Error("La librería QR devolvió una matriz vacía.");
+    if (!Number.isInteger(count) || count < 1 || count > 177) {
+      throw new Error("La librería QR devolvió una matriz fuera del rango permitido.");
+    }
 
     currentMatrix = Array.from({ length: count }, (_, row) =>
       Array.from({ length: count }, (_, col) => !!qr.isDark(row, col))
@@ -734,9 +736,20 @@ function updatePreview() {
     $("copyUrl").disabled = false;
 
     if (has3DOutput()) {
-      meshCache = buildSolidTriangles();
-      if (!meshCache.triangles.length) throw new Error("No se pudo construir la geometría 3D.");
-      $("downloadStl").disabled = false;
+      try {
+        meshCache = buildSolidTriangles();
+        if (!meshCache.triangles.length) throw new Error("La geometría 3D está vacía.");
+        $("downloadStl").disabled = false;
+      } catch (meshError) {
+        console.error("QR 3D mesh:", meshError);
+        meshCache = null;
+        $("downloadStl").disabled = true;
+        updateModeLabels();
+        show2DPreviewFallback();
+        setStatus("El QR se generó, pero no se pudo preparar el modelo 3D. Aún puedes descargar PNG o SVG.", true);
+        return;
+      }
+
       updateModeLabels();
       const rendered3D = render3D();
       if (rendered3D) {
@@ -1260,57 +1273,63 @@ function uploadWebGLMesh(mesh) {
 
 function render3D() {
   if (!has3DOutput() || !currentMatrix.length) return false;
-  if (!meshCache) meshCache = buildSolidTriangles();
+  try {
+    if (!meshCache) meshCache = buildSolidTriangles();
+    const canvas = $("qr3dCanvas");
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(260, rect.width || 420);
+    const height = Math.max(220, rect.height || 330);
+    const dpr = Math.min(1.75, window.devicePixelRatio || 1);
 
-  const canvas = $("qr3dCanvas");
-  const rect = canvas.getBoundingClientRect();
-  const width = Math.max(260, rect.width || 420);
-  const height = Math.max(220, rect.height || 330);
-  const dpr = Math.min(1.75, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
 
-  if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    if (!webglRenderer) {
+      webglRenderer = createWebGLRenderer(canvas);
+      if (!webglRenderer) return false;
+    }
+
+    const renderer = webglRenderer;
+    const gl = renderer.gl;
+    if (gl.isContextLost && gl.isContextLost()) return false;
+    if (renderer.mesh !== meshCache) uploadWebGLMesh(meshCache);
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(renderer.program);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, renderer.positionBuffer);
+    gl.enableVertexAttribArray(renderer.attributes.position);
+    gl.vertexAttribPointer(renderer.attributes.position, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, renderer.normalBuffer);
+    gl.enableVertexAttribArray(renderer.attributes.normal);
+    gl.vertexAttribPointer(renderer.attributes.normal, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, renderer.colorBuffer);
+    gl.enableVertexAttribArray(renderer.attributes.color);
+    gl.vertexAttribPointer(renderer.attributes.color, 3, gl.FLOAT, false, 0, 0);
+
+    const distance = Math.max(meshCache.width, meshCache.height) * 2.55 + meshCache.totalHeight * 3;
+    const focal = Math.min(width, height) * 1.35;
+    const near = 0.1;
+    const far = distance + Math.max(meshCache.width, meshCache.height) * 4 + 50;
+
+    gl.uniform1f(renderer.uniforms.yaw, yaw);
+    gl.uniform1f(renderer.uniforms.pitch, pitch);
+    gl.uniform1f(renderer.uniforms.distance, distance);
+    gl.uniform1f(renderer.uniforms.focalX, (2 * focal) / width);
+    gl.uniform1f(renderer.uniforms.focalY, (2 * focal) / height);
+    gl.uniform1f(renderer.uniforms.near, near);
+    gl.uniform1f(renderer.uniforms.far, far);
+    gl.drawArrays(gl.TRIANGLES, 0, renderer.vertexCount);
+    return true;
+  } catch (error) {
+    console.error("QR 3D render:", error);
+    stopAnimationLoop();
+    webglRenderer = null;
+    return false;
   }
-
-  if (!webglRenderer) {
-    webglRenderer = createWebGLRenderer(canvas);
-    if (!webglRenderer) return false;
-  }
-
-  const renderer = webglRenderer;
-  const gl = renderer.gl;
-  if (gl.isContextLost && gl.isContextLost()) return false;
-  if (renderer.mesh !== meshCache) uploadWebGLMesh(meshCache);
-
-  gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(renderer.program);
-
-  gl.bindBuffer(gl.ARRAY_BUFFER, renderer.positionBuffer);
-  gl.enableVertexAttribArray(renderer.attributes.position);
-  gl.vertexAttribPointer(renderer.attributes.position, 3, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, renderer.normalBuffer);
-  gl.enableVertexAttribArray(renderer.attributes.normal);
-  gl.vertexAttribPointer(renderer.attributes.normal, 3, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, renderer.colorBuffer);
-  gl.enableVertexAttribArray(renderer.attributes.color);
-  gl.vertexAttribPointer(renderer.attributes.color, 3, gl.FLOAT, false, 0, 0);
-
-  const distance = Math.max(meshCache.width, meshCache.height) * 2.55 + meshCache.totalHeight * 3;
-  const focal = Math.min(width, height) * 1.35;
-  const near = 0.1;
-  const far = distance + Math.max(meshCache.width, meshCache.height) * 4 + 50;
-
-  gl.uniform1f(renderer.uniforms.yaw, yaw);
-  gl.uniform1f(renderer.uniforms.pitch, pitch);
-  gl.uniform1f(renderer.uniforms.distance, distance);
-  gl.uniform1f(renderer.uniforms.focalX, (2 * focal) / width);
-  gl.uniform1f(renderer.uniforms.focalY, (2 * focal) / height);
-  gl.uniform1f(renderer.uniforms.near, near);
-  gl.uniform1f(renderer.uniforms.far, far);
-  gl.drawArrays(gl.TRIANGLES, 0, renderer.vertexCount);
-  return true;
 }
 
 function startAnimationLoop() {
