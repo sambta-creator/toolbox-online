@@ -1345,7 +1345,12 @@ function startAnimationLoop() {
     lastFrameTime = time;
     if (!dragging) {
       yaw += Math.min(elapsed, 50) * 0.00032;
-      render3D();
+      if (!render3D()) {
+        stopAnimationLoop();
+        show2DPreviewFallback();
+        setStatus("La vista 3D dejó de estar disponible. El QR 2D y el archivo STL siguen disponibles.", true);
+        return;
+      }
     }
     animationFrame = window.requestAnimationFrame(animate);
   };
@@ -1407,10 +1412,35 @@ function downloadStl() {
 $("copyUrl").addEventListener("click", async () => {
   if (!currentPayload) return;
   try {
-    await navigator.clipboard.writeText(currentPayload);
-    setStatus("Contenido del QR copiado al portapapeles.");
-  } catch {
-    setStatus("El navegador no permitió copiar automáticamente el contenido.", true);
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(currentPayload);
+      setStatus("Contenido del QR copiado al portapapeles.");
+      return;
+    }
+    throw new Error("Clipboard API no disponible en este contexto.");
+  } catch (error) {
+    const fallback = document.createElement("textarea");
+    fallback.value = currentPayload;
+    fallback.setAttribute("readonly", "");
+    fallback.style.position = "fixed";
+    fallback.style.opacity = "0";
+    fallback.style.pointerEvents = "none";
+    document.body.appendChild(fallback);
+    fallback.select();
+    fallback.setSelectionRange(0, fallback.value.length);
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (copyError) {
+      console.warn("Clipboard fallback:", copyError);
+    }
+    fallback.remove();
+    setStatus(
+      copied
+        ? "Contenido del QR copiado al portapapeles."
+        : "El navegador bloqueó la copia automática. Selecciona y copia el contenido desde el QR.",
+      !copied
+    );
   }
 });
 
@@ -1419,7 +1449,7 @@ $("downloadSvg").addEventListener("click", () => downloadQr("svg"));
 $("downloadStl").addEventListener("click", downloadStl);
 ["productName","productSku","printWidth"].forEach((id) => {
   $(id).addEventListener("input", () => {
-    updatePreview();
+    updateModeLabels();
   });
 });
 
