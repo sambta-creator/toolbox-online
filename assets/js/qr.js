@@ -16,6 +16,7 @@ let dragPointerId = null;
 let previousPointer = { x: 0, y: 0 };
 let animationFrame = 0;
 let lastFrameTime = 0;
+const MAX_3D_MATRIX_SIZE = 69;
 
 function normalizeUrl(value) {
   let raw = String(value ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
@@ -831,6 +832,17 @@ function updatePreview() {
     $("copyUrl").disabled = false;
 
     if (has3DOutput()) {
+      if (currentMatrix.length > MAX_3D_MATRIX_SIZE) {
+        meshCache = null;
+        $("downloadStl").disabled = true;
+        updateModeLabels();
+        show2DPreviewFallback();
+        setStatus(
+          "Este QR tiene " + currentMatrix.length + " módulos por lado. Para proteger el rendimiento, el modelo 3D/STL admite hasta " + MAX_3D_MATRIX_SIZE + " módulos. El QR sigue disponible en PNG y SVG; usa un enlace más corto o reduce el contenido para crear el STL.",
+          true
+        );
+        return;
+      }
       try {
         meshCache = buildSolidTriangles();
         if (!meshCache.triangles.length) throw new Error("La geometría 3D está vacía.");
@@ -1476,7 +1488,7 @@ function uploadWebGLMesh(mesh) {
 }
 
 function render3D() {
-  if (!has3DOutput() || !currentMatrix.length) return false;
+  if (!has3DOutput() || !currentMatrix.length || currentMatrix.length > MAX_3D_MATRIX_SIZE) return false;
   try {
     if (!meshCache) meshCache = buildSolidTriangles();
     const canvas = $("qr3dCanvas");
@@ -1537,7 +1549,7 @@ function render3D() {
 }
 
 function startAnimationLoop() {
-  if (animationFrame || !webglRenderer || !has3DOutput() || !currentMatrix.length || !autoRotateEnabled) return;
+  if (animationFrame || !webglRenderer || !has3DOutput() || !currentMatrix.length || currentMatrix.length > MAX_3D_MATRIX_SIZE || !autoRotateEnabled) return;
   lastFrameTime = 0;
 
   const animate = (time) => {
@@ -1576,6 +1588,10 @@ function updateRotationButton() {
 
 function downloadStl() {
   if (!has3DOutput() || !currentMatrix.length || !currentPayload) return;
+  if (currentMatrix.length > MAX_3D_MATRIX_SIZE) {
+    setStatus("Este QR supera el límite de " + MAX_3D_MATRIX_SIZE + " módulos para exportar STL. El QR digital sigue disponible en PNG/SVG.", true);
+    return;
+  }
   try {
     if (!meshCache) meshCache = buildSolidTriangles();
     const triangles = meshCache.triangles;
@@ -1662,7 +1678,7 @@ $("downloadStl").addEventListener("click", downloadStl);
 
 ["moduleMm","baseMm","raisedMm","quietZone"].forEach((id) => {
   $(id).addEventListener("input", () => {
-    if (has3DOutput() && currentPayload) {
+    if (has3DOutput() && currentPayload && currentMatrix.length <= MAX_3D_MATRIX_SIZE) {
       meshCache = buildSolidTriangles();
       updateModeLabels();
       render3D();
@@ -1717,6 +1733,10 @@ canvasWrap.addEventListener("lostpointercapture", () => {
 
 window.addEventListener("resize", () => {
   if (!has3DOutput() || !currentMatrix.length) return;
+  if (currentMatrix.length > MAX_3D_MATRIX_SIZE) {
+    show2DPreviewFallback();
+    return;
+  }
   if (!render3D()) {
     show2DPreviewFallback();
     setStatus("La vista 3D no está disponible en este momento. El QR 2D y el STL siguen disponibles.", true);
@@ -1725,7 +1745,7 @@ window.addEventListener("resize", () => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopAnimationLoop();
-  else if (has3DOutput() && currentMatrix.length && autoRotateEnabled) startAnimationLoop();
+  else if (has3DOutput() && currentMatrix.length <= MAX_3D_MATRIX_SIZE && autoRotateEnabled) startAnimationLoop();
 });
 
 renderContentTypePicker();
