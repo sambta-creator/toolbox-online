@@ -639,6 +639,7 @@ function renderContentTypePicker() {
     selectButton.className = "content-type-option";
     selectButton.dataset.contentType = type.id;
     selectButton.setAttribute("aria-pressed", String(type.id === currentContentType));
+    selectButton.classList.toggle("active", type.id === currentContentType);
 
     const icon = document.createElement("span");
     icon.className = "content-type-icon";
