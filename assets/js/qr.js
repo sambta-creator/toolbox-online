@@ -85,117 +85,402 @@ const CONTENT_TYPES = [
 {id:"socialNetwork",label:"Red social",type:"select",value:"instagram",options:[["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],["youtube","YouTube"],["x","X"],["linkedin","LinkedIn"],["telegram","Telegram"]],full:true},{id:"socialProfile",label:"Usuario o enlace del perfil",required:true,placeholder:"@usuario o https://...",full:true}]}
 ];
 
-function escapeVCard(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/([,;])/g,"\\$1");}
-function escapeWifi(value){return String(value||"").replace(/([\\;,:"])/g,"\\$1");}
-function escapeCalendar(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/([,;])/g,"\\$1");}
-function compactPhone(value){const digits=String(value||"").replace(/\D/g,"");return {digits,international:"+"+digits};}
-function validEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||"").trim());}
-function localDateToIcs(value){const date=new Date(value);if(!Number.isFinite(date.getTime()))return null;return date.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");}
-function decimalToUnits(value,decimals){
- const raw=String(value||"").trim();if(!/^\d+(\.\d+)?$/.test(raw))return null;
- const parts=raw.split(".");if((parts[1]||"").length>decimals)return null;
- const whole=BigInt(parts[0]||"0"),fraction=BigInt(((parts[1]||"")+"0".repeat(decimals)).slice(0,decimals)||"0");
- return (whole*(10n**BigInt(decimals))+fraction).toString();
+function escapeVCard(value) {
+  return String(value || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+}
+function escapeWifi(value) {
+  return String(value || "").replace(/([\\;,:"])/g, "\\$1");
+}
+function escapeCalendar(value) {
+  return String(value || "").replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/([,;])/g, "\\$1");
+}
+function normalizePhone(value, minDigits = 7, maxDigits = 15, requireInternational = false) {
+  const raw = String(value ?? "").trim();
+  if (!raw || !/^\+?[0-9][0-9\s().-]*[0-9]$/.test(raw)) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < minDigits || digits.length > maxDigits) return null;
+  if (requireInternational && !raw.startsWith("+") && digits.length < 11) return null;
+  return { digits, international: "+" + digits };
+}
+function validEmail(value) {
+  const email = String(value || "").trim();
+  if (!email || email.length > 254 || /\s/.test(email)) return false;
+  const parts = email.split("@");
+  if (parts.length !== 2) return false;
+  const local = parts[0], domain = parts[1];
+  if (!local || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+  if (!/^[A-Za-z0-9.!#$%&'*+/=?^_{|}~.-]+$/.test(local)) return false;
+  const labels = domain.toLowerCase().split(".");
+  if (labels.length < 2 || labels.some((label) =>
+    !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
+  )) return false;
+  return /^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,})$/.test(labels[labels.length - 1]);
+}
+function localDateToIcs(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+function decimalToUnits(value, decimals) {
+  const raw = String(value || "").trim();
+  if (!/^\d+(?:\.\d+)?$/.test(raw)) return null;
+  const parts = raw.split(".");
+  if ((parts[1] || "").length > decimals) return null;
+  const whole = BigInt(parts[0] || "0");
+  const fraction = BigInt(((parts[1] || "") + "0".repeat(decimals)).slice(0, decimals) || "0");
+  return (whole * (10n ** BigInt(decimals)) + fraction).toString();
+}
+function bech32Polymod(values) {
+  const generators = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let checksum = 1;
+  for (const value of values) {
+    const top = checksum >>> 25;
+    checksum = ((checksum & 0x1ffffff) << 5) ^ value;
+    for (let i = 0; i < 5; i++) {
+      if ((top >>> i) & 1) checksum ^= generators[i];
+    }
+  }
+  return checksum >>> 0;
+}
+function convertBech32Bits(data, fromBits, toBits, pad) {
+  let accumulator = 0, bits = 0;
+  const result = [], maxValue = (1 << toBits) - 1;
+  const maxAccumulator = (1 << (fromBits + toBits - 1)) - 1;
+  for (const value of data) {
+    if (value < 0 || (value >>> fromBits)) return null;
+    accumulator = ((accumulator << fromBits) | value) & maxAccumulator;
+    bits += fromBits;
+    while (bits >= toBits) {
+      bits -= toBits;
+      result.push((accumulator >>> bits) & maxValue);
+    }
+  }
+  if (pad) {
+    if (bits) result.push((accumulator << (toBits - bits)) & maxValue);
+  } else if (bits >= fromBits || ((accumulator << (toBits - bits)) & maxValue)) {
+    return null;
+  }
+  return result;
+}
+function validBech32Witness(address, expectedHrp) {
+  if (!address || address.length < 14 || address.length > 90) return false;
+  const lower = address.toLowerCase(), upper = address.toUpperCase();
+  if (address !== lower && address !== upper) return false;
+  const separator = lower.lastIndexOf("1");
+  if (separator < 1 || separator + 7 > lower.length || lower.slice(0, separator) !== expectedHrp) return false;
+  const alphabet = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+  const data = [];
+  for (const character of lower.slice(separator + 1)) {
+    const value = alphabet.indexOf(character);
+    if (value < 0) return false;
+    data.push(value);
+  }
+  const expandedHrp = [];
+  for (const character of expectedHrp) expandedHrp.push(character.charCodeAt(0) >>> 5);
+  expandedHrp.push(0);
+  for (const character of expectedHrp) expandedHrp.push(character.charCodeAt(0) & 31);
+  const checksum = bech32Polymod(expandedHrp.concat(data));
+  const witnessVersion = data[0];
+  if (witnessVersion > 16) return false;
+  if (witnessVersion === 0 ? checksum !== 1 : checksum !== 0x2bc830a3) return false;
+  const program = convertBech32Bits(data.slice(1, -6), 5, 8, false);
+  if (!program || program.length < 20 || program.length > 40) return false;
+  return witnessVersion !== 0 || program.length === 20 || program.length === 32;
+}
+function validCryptoAddress(currency, address) {
+  if (!address || /\s/.test(address)) return false;
+  if (currency === "BTC") {
+    return /^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(address) || validBech32Witness(address, "bc");
+  }
+  if (currency === "LTC") {
+    return /^[LM3][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(address) || validBech32Witness(address, "ltc");
+  }
+  if (currency === "ETH") return /^0x[a-fA-F0-9]{40}$/.test(address);
+  return false;
+}
+function utf8ByteLength(value) {
+  return new TextEncoder().encode(String(value)).length;
 }
 
-function buildContentPayload(){
- const read=(id)=>{const el=$(id);return el?String(el.type==="checkbox"?el.checked:el.value).trim():"";};
- const fail=(fieldId,error)=>({error,fieldId});
- const missing=(fieldId,label)=>({missing:true,missingLabel:label||fieldId});
- const config=CONTENT_TYPES.find((item)=>item.id===currentContentType)||CONTENT_TYPES[0];
- for(const field of config.fields){if(field.required&&!read(field.id))return missing(field.id,field.label);}
- const urlResult=(id,title)=>{
-  const normalized=normalizeUrl(read(id));if(!normalized)return fail(id,"Introduce una dirección web válida.");
-  const parsed=new URL(normalized);
-  return {payload:normalized,summary:parsed.hostname,caption:normalized,status:title+" listo. El QR abrirá la dirección indicada."};
- };
- let payload="",summary="",caption="",status="Código QR generado correctamente.";
- switch(currentContentType){
- case "url":return urlResult("targetUrl","Enlace");
- case "dynamic":return urlResult("dynamicUrl","Enlace dinámico");
- case "landing":return urlResult("landingUrl","Página de destino");
- case "pdf":return urlResult("pdfUrl","Enlace al PDF");
- case "text":
-  payload=read("qrText");summary="Texto · "+payload.length+" caracteres";caption=payload.length>70?payload.slice(0,67)+"…":payload;status="QR de texto listo. La información queda guardada dentro del código.";break;
- case "vcard":{
-  const first=read("vFirstName"),last=read("vLastName"),full=(first+" "+last).trim();
-  const lines=["BEGIN:VCARD","VERSION:3.0","N:"+escapeVCard(last)+";"+escapeVCard(first)+";;;","FN:"+escapeVCard(full)];
-  if(read("vOrg"))lines.push("ORG:"+escapeVCard(read("vOrg")));
-  if(read("vTitle"))lines.push("TITLE:"+escapeVCard(read("vTitle")));
-  if(read("vPhone"))lines.push("TEL;TYPE=CELL:"+escapeVCard(read("vPhone")));
-  if(read("vEmail")){if(!validEmail(read("vEmail")))return fail("vEmail","Escribe un correo válido.");lines.push("EMAIL:"+escapeVCard(read("vEmail")));}
-  if(read("vWebsite")){const site=normalizeUrl(read("vWebsite"));if(!site)return fail("vWebsite","Introduce una página web válida.");lines.push("URL:"+escapeVCard(site));}
-  if(read("vAddress"))lines.push("ADR;TYPE=WORK:;;"+escapeVCard(read("vAddress"))+";;;;");
-  lines.push("END:VCARD");payload=lines.join("\r\n");summary=full;caption="Contacto: "+full;status="vCard listo. El QR contiene la ficha del contacto.";break;
- }
- case "email":{
-  const to=read("emailTo");if(!validEmail(to))return fail("emailTo","Escribe un correo destinatario válido.");
-  const params=[];if(read("emailSubject"))params.push("subject="+encodeURIComponent(read("emailSubject")));
-  if(read("emailBody"))params.push("body="+encodeURIComponent(read("emailBody")));
-  payload="mailto:"+to+(params.length?"?"+params.join("&"):"");summary=to;caption="Correo a "+to;status="QR de correo listo. El envío se confirma desde la aplicación de correo.";break;
- }
- case "whatsapp":{
-  const phone=compactPhone(read("waPhone"));if(phone.digits.length<8||phone.digits.length>15)return fail("waPhone","Incluye indicativo de país y un número de 8 a 15 dígitos.");
-  payload="https://wa.me/"+phone.digits;if(read("waMessage"))payload+="?text="+encodeURIComponent(read("waMessage"));
-  summary="WhatsApp · "+phone.international;caption="WhatsApp "+phone.international;status="QR de WhatsApp listo. Al escanearlo se abrirá la conversación.";break;
- }
- case "wifi":{
-  const ssid=read("wifiSsid"),security=read("wifiSecurity")||"WPA",password=read("wifiPassword");
-  if(security!=="nopass"&&!password)return missing("wifiPassword","la contraseña de la red");
-  if(security==="nopass"&&password)return fail("wifiPassword","Una red sin contraseña debe dejar este campo vacío.");
-  payload="WIFI:T:"+security+";S:"+escapeWifi(ssid)+";P:"+escapeWifi(password)+";H:"+($("wifiHidden").checked?"true":"false")+";;";
-  summary="Wi-Fi · "+ssid;caption="Red Wi-Fi: "+ssid;status="QR Wi-Fi listo. Comprueba que los datos coincidan con tu router.";break;
- }
- case "phone":{
-  const phone=compactPhone(read("phoneNumber"));if(phone.digits.length<7||phone.digits.length>15)return fail("phoneNumber","Escribe un número de 7 a 15 dígitos.");
-  payload="tel:"+phone.international;summary=phone.international;caption="Llamar a "+phone.international;status="QR telefónico listo. El teléfono abrirá el marcador.";break;
- }
- case "sms":{
-  const phone=compactPhone(read("smsPhone"));if(phone.digits.length<7||phone.digits.length>15)return fail("smsPhone","Escribe un número de 7 a 15 dígitos.");
-  payload="SMSTO:"+phone.international+":"+read("smsMessage");summary="SMS · "+phone.international;caption="SMS a "+phone.international;status="QR de SMS listo. El mensaje deberá confirmarse en el teléfono.";break;
- }
- case "calendar":{
-  const start=localDateToIcs(read("eventStart")),end=localDateToIcs(read("eventEnd"));
-  if(!start)return fail("eventStart","Selecciona una fecha y hora de inicio válida.");
-  if(!end)return fail("eventEnd","Selecciona una fecha y hora final válida.");
-  if(new Date(read("eventEnd")).getTime()<=new Date(read("eventStart")).getTime())return fail("eventEnd","La finalización debe ser posterior al inicio.");
-  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Toolbox Online//QR Creator//ES","CALSCALE:GREGORIAN","BEGIN:VEVENT","UID:"+Date.now()+"@toolbox-online","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z"),"DTSTART:"+start,"DTEND:"+end,"SUMMARY:"+escapeCalendar(read("eventTitle"))];
-  if(read("eventLocation"))lines.push("LOCATION:"+escapeCalendar(read("eventLocation")));
-  if(read("eventDescription"))lines.push("DESCRIPTION:"+escapeCalendar(read("eventDescription")));
-  lines.push("END:VEVENT","END:VCALENDAR");payload=lines.join("\r\n");summary=read("eventTitle");caption="Evento: "+read("eventTitle");status="QR de calendario listo. Un dispositivo compatible podrá agregar el evento.";break;
- }
- case "geo":{
-  const lat=Number(read("geoLat")),lng=Number(read("geoLng"));
-  if(!Number.isFinite(lat)||lat<-90||lat>90)return fail("geoLat","La latitud debe estar entre -90 y 90.");
-  if(!Number.isFinite(lng)||lng<-180||lng>180)return fail("geoLng","La longitud debe estar entre -180 y 180.");
-  payload="geo:"+lat+","+lng;if(read("geoLabel"))payload+="?q="+lat+","+lng+"("+encodeURIComponent(read("geoLabel"))+")";
-  summary=read("geoLabel")||(lat+", "+lng);caption="Ubicación: "+summary;status="QR de geolocalización listo.";break;
- }
- case "crypto":{
-  const currency=read("cryptoCurrency")||"BTC",address=read("cryptoAddress"),amount=read("cryptoAmount");
-  if(/\s/.test(address)||address.length<8)return fail("cryptoAddress","Revisa la dirección de recepción.");
-  if(amount&&(!/^\d+(\.\d+)?$/.test(amount)||Number(amount)<=0))return fail("cryptoAmount","La cantidad debe ser mayor que cero.");
-  if(currency==="BTC")payload="bitcoin:"+address+(amount?"?amount="+encodeURIComponent(amount):"");
-  else if(currency==="LTC")payload="litecoin:"+address+(amount?"?amount="+encodeURIComponent(amount):"");
-  else{if(amount){const wei=decimalToUnits(amount,18);if(!wei)return fail("cryptoAmount","Para ETH usa máximo 18 decimales.");payload="ethereum:"+address+"?value="+wei;}else payload="ethereum:"+address;}
-  summary=currency+" · "+address.slice(0,10)+"…";caption="Recepción "+currency+": "+address.slice(0,18)+"…";status="QR de criptomoneda listo. Verifica la red y la dirección antes de compartirlo.";break;
- }
- case "social":{
-  const network=read("socialNetwork")||"instagram",profile=read("socialProfile");
-  const looksLikeProfileUrl = /^https?:\/\//i.test(profile) || /^www\./i.test(profile) || /^[a-z0-9.-]+\.[a-z]{2,}\//i.test(profile);
-  let url=looksLikeProfileUrl?normalizeUrl(profile):null;
-  if(!url){
-   const handle=profile.replace(/^@/,"").trim();
-   if(!/^[a-zA-Z0-9._-]{1,80}$/.test(handle))return fail("socialProfile","Escribe un usuario válido o pega el enlace del perfil.");
-   const paths={instagram:"https://www.instagram.com/"+handle+"/",facebook:"https://www.facebook.com/"+handle,tiktok:"https://www.tiktok.com/@"+handle,youtube:"https://www.youtube.com/@"+handle,x:"https://x.com/"+handle,linkedin:"https://www.linkedin.com/in/"+handle,telegram:"https://t.me/"+handle};
-   url=paths[network];
+function buildContentPayload() {
+  const read = (id) => {
+    const element = $(id);
+    return element ? String(element.type === "checkbox" ? element.checked : element.value).trim() : "";
+  };
+  const fail = (fieldId, error) => ({ error, fieldId });
+  const missing = (fieldId, label) => ({
+    missing: true,
+    missingLabel: label || fieldId,
+    fieldId,
+    error: "Completa este campo para generar el código QR."
+  });
+  const config = CONTENT_TYPES.find((item) => item.id === currentContentType) || CONTENT_TYPES[0];
+  for (const field of config.fields) {
+    if (field.required && !read(field.id)) return missing(field.id, field.label);
   }
-  if(!url)return fail("socialProfile","No se pudo construir el enlace del perfil.");
-  payload=url;summary=network.charAt(0).toUpperCase()+network.slice(1);caption=summary+": "+url;status="QR de redes sociales listo. El código abrirá el perfil seleccionado.";break;
- }
- default:return {missing:true,missingLabel:"los campos de esta modalidad"};
- }
- return {payload,summary,caption,status};
+  const urlResult = (id, title) => {
+    const normalized = normalizeUrl(read(id));
+    if (!normalized) return fail(id, "Introduce una dirección web válida.");
+    const parsed = new URL(normalized);
+    return {
+      payload: normalized,
+      summary: parsed.hostname,
+      caption: normalized,
+      status: title + " listo. El QR abrirá la dirección indicada."
+    };
+  };
+
+  let payload = "", summary = "", caption = "", status = "Código QR generado correctamente.";
+  switch (currentContentType) {
+    case "url": return urlResult("targetUrl", "Enlace");
+    case "dynamic": return urlResult("dynamicUrl", "Enlace dinámico");
+    case "landing": return urlResult("landingUrl", "Página de destino");
+    case "pdf": return urlResult("pdfUrl", "Enlace al PDF");
+
+    case "text": {
+      payload = read("qrText");
+      summary = "Texto · " + payload.length + " caracteres";
+      caption = payload.length > 70 ? payload.slice(0, 67) + "…" : payload;
+      status = "QR de texto listo. La información queda guardada dentro del código.";
+      break;
+    }
+
+    case "vcard": {
+      const first = read("vFirstName"), last = read("vLastName");
+      const full = (first + " " + last).trim();
+      const lines = [
+        "BEGIN:VCARD", "VERSION:3.0",
+        "N:" + escapeVCard(last) + ";" + escapeVCard(first) + ";;;",
+        "FN:" + escapeVCard(full)
+      ];
+      if (read("vOrg")) lines.push("ORG:" + escapeVCard(read("vOrg")));
+      if (read("vTitle")) lines.push("TITLE:" + escapeVCard(read("vTitle")));
+      if (read("vPhone")) {
+        const phone = normalizePhone(read("vPhone"), 7, 15);
+        if (!phone) return fail("vPhone", "Escribe un teléfono válido, solo con números y separadores.");
+        lines.push("TEL;TYPE=CELL:" + escapeVCard(phone.international));
+      }
+      if (read("vEmail")) {
+        if (!validEmail(read("vEmail"))) return fail("vEmail", "Escribe un correo válido.");
+        lines.push("EMAIL:" + escapeVCard(read("vEmail")));
+      }
+      if (read("vWebsite")) {
+        const site = normalizeUrl(read("vWebsite"));
+        if (!site) return fail("vWebsite", "Introduce una página web válida.");
+        lines.push("URL:" + escapeVCard(site));
+      }
+      if (read("vAddress")) lines.push("ADR;TYPE=WORK:;;" + escapeVCard(read("vAddress")) + ";;;;");
+      lines.push("END:VCARD");
+      payload = lines.join("\r\n");
+      summary = full;
+      caption = "Contacto: " + full;
+      status = "vCard listo. El QR contiene la ficha del contacto.";
+      break;
+    }
+
+    case "email": {
+      const to = read("emailTo");
+      if (!validEmail(to)) return fail("emailTo", "Escribe un correo destinatario válido.");
+      const params = [];
+      if (read("emailSubject")) params.push("subject=" + encodeURIComponent(read("emailSubject")));
+      if (read("emailBody")) params.push("body=" + encodeURIComponent(read("emailBody")));
+      payload = "mailto:" + to + (params.length ? "?" + params.join("&") : "");
+      summary = to;
+      caption = "Correo a " + to;
+      status = "QR de correo listo. El envío se confirma desde la aplicación de correo.";
+      break;
+    }
+
+    case "whatsapp": {
+      const phone = normalizePhone(read("waPhone"), 8, 15, true);
+      if (!phone) return fail("waPhone", "Escribe el número internacional con indicativo. Ejemplo: +57 300 123 4567.");
+      payload = "https://wa.me/" + phone.digits;
+      if (read("waMessage")) payload += "?text=" + encodeURIComponent(read("waMessage"));
+      summary = "WhatsApp · " + phone.international;
+      caption = "WhatsApp " + phone.international;
+      status = "QR de WhatsApp listo. Al escanearlo se abrirá la conversación.";
+      break;
+    }
+
+    case "wifi": {
+      const ssid = read("wifiSsid");
+      const security = read("wifiSecurity") || "WPA";
+      const password = read("wifiPassword");
+      if (!["WPA", "WEP", "nopass"].includes(security)) return fail("wifiSecurity", "Selecciona un tipo de seguridad válido.");
+      const ssidBytes = utf8ByteLength(ssid);
+      if (!ssid || ssidBytes > 32) return fail("wifiSsid", "El nombre de la red debe tener entre 1 y 32 bytes UTF-8.");
+      if (security === "WPA") {
+        if (!password) return missing("wifiPassword", "la contraseña de la red");
+        const passwordBytes = utf8ByteLength(password);
+        if (!((passwordBytes >= 8 && passwordBytes <= 63) || /^[a-fA-F0-9]{64}$/.test(password))) {
+          return fail("wifiPassword", "La contraseña WPA debe tener entre 8 y 63 bytes, o ser una clave hexadecimal de 64 caracteres.");
+        }
+      } else if (security === "WEP") {
+        const passwordBytes = utf8ByteLength(password);
+        if (!([5, 13].includes(passwordBytes) || ([10, 26].includes(password.length) && /^[a-fA-F0-9]+$/.test(password)))) {
+          return fail("wifiPassword", "La clave WEP debe tener 5 o 13 caracteres, o 10 o 26 dígitos hexadecimales.");
+        }
+      } else if (password) {
+        return fail("wifiPassword", "Una red sin contraseña debe dejar este campo vacío.");
+      }
+      payload = "WIFI:T:" + security + ";S:" + escapeWifi(ssid) + ";P:" + escapeWifi(password) + ";H:" + ($("wifiHidden").checked ? "true" : "false") + ";;";
+      summary = "Wi-Fi · " + ssid;
+      caption = "Red Wi-Fi: " + ssid;
+      status = "QR Wi-Fi listo. Comprueba que los datos coincidan con tu router.";
+      break;
+    }
+
+    case "phone": {
+      const phone = normalizePhone(read("phoneNumber"), 7, 15);
+      if (!phone) return fail("phoneNumber", "Escribe un teléfono válido de 7 a 15 dígitos.");
+      payload = "tel:" + phone.international;
+      summary = phone.international;
+      caption = "Llamar a " + phone.international;
+      status = "QR telefónico listo. El teléfono abrirá el marcador.";
+      break;
+    }
+
+    case "sms": {
+      const phone = normalizePhone(read("smsPhone"), 7, 15);
+      if (!phone) return fail("smsPhone", "Escribe un teléfono válido de 7 a 15 dígitos.");
+      payload = "SMSTO:" + phone.international + ":" + read("smsMessage");
+      summary = "SMS · " + phone.international;
+      caption = "SMS a " + phone.international;
+      status = "QR de SMS listo. El mensaje deberá confirmarse en el teléfono.";
+      break;
+    }
+
+    case "calendar": {
+      const startValue = read("eventStart"), endValue = read("eventEnd");
+      const start = localDateToIcs(startValue), end = localDateToIcs(endValue);
+      if (!start) return fail("eventStart", "Selecciona una fecha y hora de inicio válida.");
+      if (!end) return fail("eventEnd", "Selecciona una fecha y hora final válida.");
+      if (new Date(endValue).getTime() <= new Date(startValue).getTime()) {
+        return fail("eventEnd", "La finalización debe ser posterior al inicio.");
+      }
+      const lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0",
+        "PRODID:-//Toolbox Online//QR Creator//ES", "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT", "UID:" + Date.now() + "@toolbox-online",
+        "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z"),
+        "DTSTART:" + start, "DTEND:" + end,
+        "SUMMARY:" + escapeCalendar(read("eventTitle"))
+      ];
+      if (read("eventLocation")) lines.push("LOCATION:" + escapeCalendar(read("eventLocation")));
+      if (read("eventDescription")) lines.push("DESCRIPTION:" + escapeCalendar(read("eventDescription")));
+      lines.push("END:VEVENT", "END:VCALENDAR");
+      payload = lines.join("\r\n");
+      summary = read("eventTitle");
+      caption = "Evento: " + read("eventTitle");
+      status = "QR de calendario listo. Un dispositivo compatible podrá agregar el evento.";
+      break;
+    }
+
+    case "geo": {
+      const latText = read("geoLat"), lngText = read("geoLng");
+      const lat = Number(latText), lng = Number(lngText);
+      if (!latText || !Number.isFinite(lat) || lat < -90 || lat > 90) return fail("geoLat", "La latitud debe estar entre -90 y 90.");
+      if (!lngText || !Number.isFinite(lng) || lng < -180 || lng > 180) return fail("geoLng", "La longitud debe estar entre -180 y 180.");
+      payload = "geo:" + lat + "," + lng;
+      if (read("geoLabel")) payload += "?q=" + lat + "," + lng + "(" + encodeURIComponent(read("geoLabel")) + ")";
+      summary = read("geoLabel") || (lat + ", " + lng);
+      caption = "Ubicación: " + summary;
+      status = "QR de geolocalización listo.";
+      break;
+    }
+
+    case "crypto": {
+      const currency = read("cryptoCurrency") || "BTC";
+      const address = read("cryptoAddress");
+      const amount = read("cryptoAmount");
+      if (!["BTC", "ETH", "LTC"].includes(currency)) return fail("cryptoCurrency", "Selecciona una criptomoneda válida.");
+      if (!validCryptoAddress(currency, address)) {
+        return fail("cryptoAddress", "La dirección no tiene un formato válido para " + currency + ".");
+      }
+      if (amount) {
+        const decimals = currency === "ETH" ? 18 : 8;
+        const units = decimalToUnits(amount, decimals);
+        if (units === null || BigInt(units) <= 0n) {
+          return fail("cryptoAmount", "La cantidad debe ser mayor que cero y tener máximo " + decimals + " decimales.");
+        }
+      }
+      if (currency === "BTC") {
+        payload = "bitcoin:" + address + (amount ? "?amount=" + amount : "");
+      } else if (currency === "LTC") {
+        payload = "litecoin:" + address + (amount ? "?amount=" + amount : "");
+      } else {
+        const wei = amount ? decimalToUnits(amount, 18) : null;
+        payload = "ethereum:" + address + (wei ? "?value=" + wei : "");
+      }
+      summary = currency + " · " + address.slice(0, 10) + "…";
+      caption = "Recepción " + currency + ": " + address.slice(0, 18) + "…";
+      status = "QR de criptomoneda listo. Verifica la dirección, la red y el destinatario antes de compartirlo.";
+      break;
+    }
+
+    case "social": {
+      const network = read("socialNetwork") || "instagram";
+      const profile = read("socialProfile");
+      const hosts = {
+        instagram: ["instagram.com", "www.instagram.com", "m.instagram.com"],
+        facebook: ["facebook.com", "www.facebook.com", "m.facebook.com", "fb.com"],
+        tiktok: ["tiktok.com", "www.tiktok.com", "m.tiktok.com"],
+        youtube: ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"],
+        x: ["x.com", "www.x.com", "twitter.com", "www.twitter.com"],
+        linkedin: ["linkedin.com", "www.linkedin.com"],
+        telegram: ["t.me", "telegram.me", "www.telegram.me"]
+      };
+      const handleRules = {
+        instagram: /^(?!.*\.\.)[A-Za-z0-9._]{1,30}$/,
+        facebook: /^[A-Za-z0-9.]{5,50}$/,
+        tiktok: /^(?!.*\.\.)[A-Za-z0-9._]{2,24}$/,
+        youtube: /^[A-Za-z0-9._-]{3,30}$/,
+        x: /^[A-Za-z0-9_]{1,15}$/,
+        linkedin: /^[A-Za-z0-9-]{3,100}$/,
+        telegram: /^[A-Za-z0-9_]{5,32}$/
+      };
+      if (!hosts[network]) return fail("socialNetwork", "Selecciona una red social válida.");
+      const looksLikeUrl = /^(?:https?:\/\/|\/\/|www\.)/i.test(profile) ||
+        /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/:?#]|$)/i.test(profile);
+      let url = "";
+      if (looksLikeUrl) {
+        url = normalizeUrl(profile);
+        if (!url) return fail("socialProfile", "Introduce un enlace de perfil válido.");
+        const parsed = new URL(url);
+        if (!hosts[network].includes(parsed.hostname.toLowerCase())) {
+          return fail("socialProfile", "El enlace no corresponde a la red social seleccionada.");
+        }
+        const segments = parsed.pathname.split("/").filter(Boolean);
+        if (!segments.length || (segments.length === 1 && segments[0] === "@")) {
+          return fail("socialProfile", "El enlace debe incluir un perfil o canal, no solo la página principal.");
+        }
+      } else {
+        const handle = profile.replace(/^@/, "").trim();
+        if (!handleRules[network].test(handle)) {
+          return fail("socialProfile", "Escribe un usuario válido para la red social seleccionada.");
+        }
+        const paths = {
+          instagram: "https://www.instagram.com/" + handle + "/",
+          facebook: "https://www.facebook.com/" + handle,
+          tiktok: "https://www.tiktok.com/@" + handle,
+          youtube: "https://www.youtube.com/@" + handle,
+          x: "https://x.com/" + handle,
+          linkedin: "https://www.linkedin.com/in/" + handle,
+          telegram: "https://t.me/" + handle
+        };
+        url = paths[network];
+      }
+      payload = url;
+      summary = network.charAt(0).toUpperCase() + network.slice(1);
+      caption = summary + ": " + url;
+      status = "QR de redes sociales listo. El código abrirá el perfil indicado.";
+      break;
+    }
+
+    default:
+      return { missing: true, missingLabel: "los campos de esta modalidad" };
+  }
+  return { payload, summary, caption, status };
 }
 
 function renderContentTypePicker(){
