@@ -64,16 +64,16 @@ const CONTENT_TYPES = [
 {id:"landing",label:"Página de destino",icon:"▣",description:"Crea un QR que abra una página de destino o landing page.",note:"La página debe estar publicada en Internet. Aquí se genera el QR que lleva a ella; no se publica una landing page automáticamente.",fields:[{id:"landingUrl",label:"URL pública de la página",required:true,placeholder:"https://ejemplo.com/mi-pagina",full:true}]},
 {id:"text",label:"Texto",icon:"≡",description:"Muestra texto directamente al escanear el código.",note:"El texto queda guardado dentro del QR. No necesitas una página web.",fields:[{id:"qrText",label:"Texto que contendrá el QR",type:"textarea",required:true,placeholder:"Escribe tu mensaje o información.",full:true}]},
 {id:"vcard",label:"vCard",icon:"▤",description:"Comparte una ficha de contacto que se puede guardar en el teléfono.",note:"Un teléfono compatible podrá reconocer los datos del contacto.",fields:[
-{id:"vFirstName",label:"Nombre",required:true,placeholder:"Nombre"},{id:"vLastName",label:"Apellido",required:true,placeholder:"Apellido"},{id:"vOrg",label:"Empresa",placeholder:"Empresa u organización"},{id:"vTitle",label:"Cargo",placeholder:"Cargo"},{id:"vPhone",label:"Teléfono",placeholder:"+57 300 123 4567"},{id:"vEmail",label:"Correo electrónico",type:"email",placeholder:"persona@empresa.com"},{id:"vWebsite",label:"Página web",placeholder:"https://empresa.com",full:true},{id:"vAddress",label:"Dirección",placeholder:"Dirección física",full:true}]},
+{id:"vFirstName",label:"Nombre",required:true,placeholder:"Nombre"},{id:"vLastName",label:"Apellido",required:true,placeholder:"Apellido"},{id:"vOrg",label:"Empresa",placeholder:"Empresa u organización"},{id:"vTitle",label:"Cargo",placeholder:"Cargo"},{id:"vPhone",label:"Teléfono",type:"tel",placeholder:"+57 300 123 4567"},{id:"vEmail",label:"Correo electrónico",type:"email",placeholder:"persona@empresa.com"},{id:"vWebsite",label:"Página web",placeholder:"https://empresa.com",full:true},{id:"vAddress",label:"Dirección",placeholder:"Dirección física",full:true}]},
 {id:"email",label:"Correo electrónico",icon:"✉",description:"Abre la aplicación de correo con destinatario, asunto y mensaje preparados.",note:"El usuario deberá confirmar el envío desde su aplicación de correo.",fields:[
 {id:"emailTo",label:"Correo destinatario",type:"email",required:true,placeholder:"destino@ejemplo.com",full:true},{id:"emailSubject",label:"Asunto",placeholder:"Asunto del correo",full:true},{id:"emailBody",label:"Mensaje",type:"textarea",placeholder:"Escribe el mensaje...",full:true}]},
 {id:"whatsapp",label:"WhatsApp",icon:"◉",description:"Abre una conversación de WhatsApp con un número y un mensaje opcional.",note:"Incluye el indicativo del país. Ejemplo: 573001234567.",fields:[
-{id:"waPhone",label:"Número de WhatsApp",required:true,placeholder:"573001234567",full:true},{id:"waMessage",label:"Mensaje inicial",type:"textarea",placeholder:"Hola, quisiera más información...",full:true}]},
+{id:"waPhone",label:"Número de WhatsApp",type:"tel",required:true,placeholder:"573001234567",full:true},{id:"waMessage",label:"Mensaje inicial",type:"textarea",placeholder:"Hola, quisiera más información...",full:true}]},
 {id:"wifi",label:"Wi-Fi",icon:"⌁",description:"Permite conectarse a una red Wi-Fi escaneando el QR.",note:"El tipo de seguridad y la contraseña deben coincidir con el router.",fields:[
 {id:"wifiSsid",label:"Nombre de la red (SSID)",required:true,placeholder:"Nombre de tu Wi-Fi",full:true},{id:"wifiSecurity",label:"Seguridad",type:"select",value:"WPA",options:[["WPA","WPA / WPA2 / WPA3"],["WEP","WEP"],["nopass","Sin contraseña"]]},{id:"wifiPassword",label:"Contraseña",type:"password",placeholder:"Contraseña de la red"},{id:"wifiHidden",label:"Red oculta",type:"checkbox",full:true}]},
-{id:"phone",label:"Teléfono",icon:"☎",description:"Abre el marcador telefónico con el número indicado.",note:"La persona decide si realiza la llamada.",fields:[{id:"phoneNumber",label:"Número telefónico",required:true,placeholder:"+57 300 123 4567",full:true}]},
+{id:"phone",label:"Teléfono",icon:"☎",description:"Abre el marcador telefónico con el número indicado.",note:"La persona decide si realiza la llamada.",fields:[{id:"phoneNumber",label:"Número telefónico",type:"tel",required:true,placeholder:"+57 300 123 4567",full:true}]},
 {id:"sms",label:"SMS",icon:"▰",description:"Prepara un mensaje SMS para el número indicado.",note:"El usuario debe confirmar el envío del SMS en su teléfono.",fields:[
-{id:"smsPhone",label:"Número de destino",required:true,placeholder:"+57 300 123 4567",full:true},{id:"smsMessage",label:"Mensaje",type:"textarea",placeholder:"Escribe el mensaje SMS...",full:true}]},
+{id:"smsPhone",label:"Número de destino",type:"tel",required:true,placeholder:"+57 300 123 4567",full:true},{id:"smsMessage",label:"Mensaje",type:"textarea",placeholder:"Escribe el mensaje SMS...",full:true}]},
 {id:"calendar",label:"Calendario",icon:"▦",description:"Guarda los datos de un evento en formato de calendario iCalendar.",note:"Incluye fecha y hora de inicio y finalización. Un teléfono compatible podrá ofrecer agregar el evento.",fields:[
 {id:"eventTitle",label:"Nombre del evento",required:true,placeholder:"Reunión, cita o evento",full:true},{id:"eventLocation",label:"Lugar",placeholder:"Dirección o lugar",full:true},{id:"eventStart",label:"Fecha y hora de inicio",type:"datetime-local",required:true},{id:"eventEnd",label:"Fecha y hora de finalización",type:"datetime-local",required:true},{id:"eventDescription",label:"Descripción",type:"textarea",placeholder:"Detalles del evento...",full:true}]},
 {id:"geo",label:"Geolocalización",icon:"◎",description:"Abre la ubicación geográfica indicada.",note:"Usa coordenadas decimales. Ejemplo: Bogotá 4.7110, -74.0721.",fields:[
@@ -769,55 +769,160 @@ function addQuad(triangles, a, b, c, d) {
 
 function buildSolidTriangles() {
   const { module, base, raised, quiet } = getDimensions();
-  const n = currentMatrix.length;
-  const gridSize = n + quiet * 2;
-  const topHeight = Array.from({ length: gridSize }, (_, y) =>
-    Array.from({ length: gridSize }, (_, x) => {
-      const row = y - quiet;
-      const col = x - quiet;
-      const dark = row >= 0 && row < n && col >= 0 && col < n && currentMatrix[row][col];
-      return base + (dark ? raised : 0);
-    })
-  );
-
+  const qrSize = currentMatrix.length;
+  const gridSize = qrSize + quiet * 2;
   const triangles = [];
+  const bevelMm = Math.min(module * .06, .12);
+  const bevel = bevelMm / module;
   const point = (x, y, z) => [x * module, y * module, z];
 
-  // Base teselada módulo a módulo. Así las aristas inferiores
-  // quedan alineadas con los segmentos de las paredes laterales.
+  const cellPoints = (x, y, z) => [
+    point(x + bevel, y, z),
+    point(x + 1 - bevel, y, z),
+    point(x + 1, y + bevel, z),
+    point(x + 1, y + 1 - bevel, z),
+    point(x + 1 - bevel, y + 1, z),
+    point(x + bevel, y + 1, z),
+    point(x, y + 1 - bevel, z),
+    point(x, y + bevel, z)
+  ];
+
+  const fillOctagon = (points, z) => {
+    const center = [
+      points.reduce((sum, p) => sum + p[0], 0) / 8,
+      points.reduce((sum, p) => sum + p[1], 0) / 8,
+      z
+    ];
+    for (let i = 0; i < 8; i++) {
+      addTriangle(triangles, center, points[i], points[(i + 1) % 8]);
+    }
+  };
+
+  const addCornerRing = (x, y, z, points) => {
+    const p0 = point(x, y, z);
+    const p1 = point(x + 1, y, z);
+    const p2 = point(x + 1, y + 1, z);
+    const p3 = point(x, y + 1, z);
+    addTriangle(triangles, p0, points[0], points[7]);
+    addTriangle(triangles, p1, points[2], points[1]);
+    addTriangle(triangles, p2, points[4], points[3]);
+    addTriangle(triangles, p3, points[6], points[5]);
+  };
+
+  const isRaised = (gridX, gridY) => {
+    const row = gridY - quiet;
+    const col = gridX - quiet;
+    return row >= 0 && row < qrSize && col >= 0 && col < qrSize && !!currentMatrix[row][col];
+  };
+
+  // The underside is one continuous base. The upper base is left open only
+  // beneath raised modules, so diagonal QR modules cannot create edge-only contacts.
   for (let y = 0; y < gridSize; y++) {
     for (let x = 0; x < gridSize; x++) {
-      addQuad(
-        triangles,
-        point(x, y, 0),
-        point(x + 1, y, 0),
-        point(x + 1, y + 1, 0),
-        point(x, y + 1, 0)
-      );
+      const a = point(x, y, 0);
+      const b = point(x + 1, y, 0);
+      const c = point(x + 1, y + 1, 0);
+      const d = point(x, y + 1, 0);
+      addQuad(triangles, a, b, c, d);
+
+      const topBase = cellPoints(x, y, base);
+      addCornerRing(x, y, base, topBase);
+      if (!isRaised(x, y)) fillOctagon(topBase, base);
     }
   }
 
+  // Raised octagonal modules. Shared walls between adjacent raised modules
+  // are omitted; small corner bevels separate diagonally touching modules.
   for (let y = 0; y < gridSize; y++) {
     for (let x = 0; x < gridSize; x++) {
-      const h = topHeight[y][x];
-      const x0 = x, x1 = x + 1, y0 = y, y1 = y + 1;
-      // Superficie superior orientada hacia fuera (+Z).
-      addQuad(triangles, point(x0,y0,h), point(x0,y1,h), point(x1,y1,h), point(x1,y0,h));
+      if (!isRaised(x, y)) continue;
+      const lower = cellPoints(x, y, base);
+      const upper = cellPoints(x, y, base + raised);
+      fillOctagon(upper, base + raised);
 
-      const north = y > 0 ? topHeight[y-1][x] : 0;
-      const east = x < gridSize-1 ? topHeight[y][x+1] : 0;
-      const south = y < gridSize-1 ? topHeight[y+1][x] : 0;
-      const west = x > 0 ? topHeight[y][x-1] : 0;
-
-      // Paredes laterales con normales hacia el exterior del sólido.
-      if (h > north) addQuad(triangles, point(x0,y0,h), point(x1,y0,h), point(x1,y0,north), point(x0,y0,north));
-      if (h > east) addQuad(triangles, point(x1,y0,h), point(x1,y1,h), point(x1,y1,east), point(x1,y0,east));
-      if (h > south) addQuad(triangles, point(x1,y1,h), point(x0,y1,h), point(x0,y1,south), point(x1,y1,south));
-      if (h > west) addQuad(triangles, point(x0,y1,h), point(x0,y0,h), point(x0,y0,west), point(x0,y1,west));
+      for (let side = 0; side < 8; side++) {
+        if (side === 0 && isRaised(x, y - 1)) continue;
+        if (side === 2 && isRaised(x + 1, y)) continue;
+        if (side === 4 && isRaised(x, y + 1)) continue;
+        if (side === 6 && isRaised(x - 1, y)) continue;
+        addQuad(
+          triangles,
+          lower[side],
+          lower[(side + 1) % 8],
+          upper[(side + 1) % 8],
+          upper[side]
+        );
+      }
     }
   }
 
-  return { triangles, width: gridSize * module, height: gridSize * module, totalHeight: base + raised, base, raised };
+  // External vertical walls of the base. Their upper edges use the same
+  // bevel vertices as the top surface; their lower edges remain unsplit.
+  const addOuterWall = (lowerA, lowerB, upperA, upperB, upperMid1, upperMid2) => {
+    const polygon = [lowerA, lowerB, upperB, upperMid2, upperMid1, upperA];
+    for (let i = 1; i < polygon.length - 1; i++) {
+      addTriangle(triangles, polygon[0], polygon[i], polygon[i + 1]);
+    }
+  };
+
+  for (let i = 0; i < gridSize; i++) {
+    const north = cellPoints(i, 0, base);
+    const south = cellPoints(i, gridSize - 1, base);
+    const east = cellPoints(gridSize - 1, i, base);
+    const west = cellPoints(0, i, base);
+
+    addOuterWall(
+      point(i, 0, 0), point(i + 1, 0, 0),
+      point(i, 0, base), point(i + 1, 0, base),
+      north[0], north[1]
+    );
+    addOuterWall(
+      point(i, gridSize, 0), point(i + 1, gridSize, 0),
+      point(i, gridSize, base), point(i + 1, gridSize, base),
+      south[5], south[4]
+    );
+    addOuterWall(
+      point(gridSize, i, 0), point(gridSize, i + 1, 0),
+      point(gridSize, i, base), point(gridSize, i + 1, base),
+      east[2], east[3]
+    );
+    addOuterWall(
+      point(0, i, 0), point(0, i + 1, 0),
+      point(0, i, base), point(0, i + 1, base),
+      west[7], west[6]
+    );
+  }
+
+  const mesh = {
+    triangles,
+    width: gridSize * module,
+    height: gridSize * module,
+    totalHeight: base + raised,
+    base,
+    raised,
+    bevel: bevelMm
+  };
+
+  // WebGL and STL both reflect Y. Orient every face outward after that transform.
+  const toOutputPoint = (p) => [p[0], mesh.height - p[1], p[2]];
+  let signedVolume = 0;
+  for (const triangle of triangles) {
+    const [a, b, c] = triangle.map(toOutputPoint);
+    signedVolume += (
+      a[0] * (b[1] * c[2] - b[2] * c[1]) +
+      a[1] * (b[2] * c[0] - b[0] * c[2]) +
+      a[2] * (b[0] * c[1] - b[1] * c[0])
+    ) / 6;
+  }
+  if (signedVolume < 0) {
+    for (const triangle of triangles) {
+      const swap = triangle[1];
+      triangle[1] = triangle[2];
+      triangle[2] = swap;
+    }
+  }
+
+  return mesh;
 }
 
 function rotatePoint(point, mesh) {
