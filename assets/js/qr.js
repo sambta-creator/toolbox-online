@@ -967,7 +967,7 @@ function downloadQr(type) {
 }
 
 function addTriangle(triangles, a, b, c) {
-  triangles.push([a, b, c]);
+  triangles.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
 }
 
 function addQuad(triangles, a, b, c, d) {
@@ -1111,92 +1111,131 @@ function buildSolidTriangles() {
     bevel: bevelMm
   };
 
-  // Make adjacent triangles traverse every shared edge in opposite directions.
-  // Edge incidence alone is not enough: STL slicers also need consistent winding.
-  const vertexKey = (p) => p.map((value) => Math.round(value * 1e6)).join(",");
-  const edgeMap = new Map();
-  triangles.forEach((triangle, faceIndex) => {
-    const keys = triangle.map(vertexKey);
-    for (const [from, to] of [[0, 1], [1, 2], [2, 0]]) {
-      const a = keys[from], b = keys[to];
-      const key = a < b ? a + "|" + b : b + "|" + a;
-      const direction = a < b ? 1 : -1;
-      if (!edgeMap.has(key)) edgeMap.set(key, []);
-      edgeMap.get(key).push({ faceIndex, direction });
+  // Compact orientation pass: typed adjacency arrays avoid one object per face edge.
+  const faceCount = triangles.length / 9;
+  const maximumVertices = faceCount * 3 + 1;
+  const vertexIds = new Map();
+  let nextVertexId = 0;
+  const vertexIdAt = (offset) => {
+    const x = Math.round(triangles[offset] * 1e6);
+    const y = Math.round(triangles[offset + 1] * 1e6);
+    const z = Math.round(triangles[offset + 2] * 1e6);
+    const key = x + "," + y + "," + z;
+    let id = vertexIds.get(key);
+    if (id === undefined) {
+      id = nextVertexId++;
+      vertexIds.set(key, id);
     }
-  });
+    return id;
+  };
 
-  const adjacency = Array.from({ length: triangles.length }, () => []);
-  for (const [edge, faces] of edgeMap) {
-    if (faces.length !== 2) {
-      throw new Error("La malla 3D contiene una arista abierta o compartida por más de dos caras.");
+  const adjacency = new Uint32Array(faceCount * 3);
+  adjacency.fill(0xffffffff);
+  const sameDirection = new Uint8Array(faceCount * 3);
+  const edgeMap = new Map();
+  const pairedFlag = 0x80000000;
+
+  for (let face = 0; face < faceCount; face++) {
+    const offset = face * 9;
+    const ids = [vertexIdAt(offset), vertexIdAt(offset + 3), vertexIdAt(offset + 6)];
+    for (let edge = 0; edge < 3; edge++) {
+      const from = ids[edge], to = ids[(edge + 1) % 3];
+      const minimum = Math.min(from, to), maximum = Math.max(from, to);
+      const key = minimum * maximumVertices + maximum;
+      const direction = from < to ? 1 : 0;
+      const edgeSlot = face * 3 + edge;
+      const code = edgeSlot * 2 + direction;
+      const previous = edgeMap.get(key);
+      if (previous === undefined) {
+        edgeMap.set(key, code);
+        continue;
+      }
+      if (previous >= pairedFlag) {
+        throw new Error("La malla 3D contiene una arista compartida por más de dos caras.");
+      }
+      const previousSlot = Math.floor(previous / 2);
+      const previousFace = Math.floor(previousSlot / 3);
+      const previousDirection = previous % 2;
+      adjacency[previousSlot] = face;
+      adjacency[edgeSlot] = previousFace;
+      const same = previousDirection === direction ? 1 : 0;
+      sameDirection[previousSlot] = same;
+      sameDirection[edgeSlot] = same;
+      edgeMap.set(key, previous + pairedFlag);
     }
-    const [left, right] = faces;
-    adjacency[left.faceIndex].push({
-      faceIndex: right.faceIndex,
-      sameDirection: left.direction === right.direction
-    });
-    adjacency[right.faceIndex].push({
-      faceIndex: left.faceIndex,
-      sameDirection: left.direction === right.direction
-    });
   }
 
-  const flips = new Int8Array(triangles.length);
-  for (let start = 0; start < triangles.length; start++) {
+  for (const encoded of edgeMap.values()) {
+    if (encoded < pairedFlag) {
+      throw new Error("La malla 3D contiene una arista abierta.");
+    }
+  }
+
+  const flips = new Int8Array(faceCount);
+  const queue = new Int32Array(faceCount);
+  for (let start = 0; start < faceCount; start++) {
     if (flips[start]) continue;
+    let head = 0, tail = 0;
     flips[start] = 1;
-    const stack = [start];
-    while (stack.length) {
-      const current = stack.pop();
-      for (const neighbor of adjacency[current]) {
-        const expected = neighbor.sameDirection ? -flips[current] : flips[current];
-        if (flips[neighbor.faceIndex] === 0) {
-          flips[neighbor.faceIndex] = expected;
-          stack.push(neighbor.faceIndex);
-        } else if (flips[neighbor.faceIndex] !== expected) {
+    queue[tail++] = start;
+    while (head < tail) {
+      const current = queue[head++];
+      const currentOffset = current * 3;
+      for (let edge = 0; edge < 3; edge++) {
+        const slot = currentOffset + edge;
+        const neighbor = adjacency[slot];
+        if (neighbor === 0xffffffff) throw new Error("La malla 3D tiene una arista sin pareja.");
+        const expected = sameDirection[slot] ? -flips[current] : flips[current];
+        if (flips[neighbor] === 0) {
+          flips[neighbor] = expected;
+          queue[tail++] = neighbor;
+        } else if (flips[neighbor] !== expected) {
           throw new Error("La orientación de la malla 3D no es coherente.");
         }
       }
     }
   }
-  for (let i = 0; i < triangles.length; i++) {
-    if (flips[i] < 0) {
-      const swap = triangles[i][1];
-      triangles[i][1] = triangles[i][2];
-      triangles[i][2] = swap;
+
+  for (let face = 0; face < faceCount; face++) {
+    if (flips[face] < 0) {
+      const offset = face * 9;
+      for (let axis = 0; axis < 3; axis++) {
+        const second = triangles[offset + 3 + axis];
+        triangles[offset + 3 + axis] = triangles[offset + 6 + axis];
+        triangles[offset + 6 + axis] = second;
+      }
     }
   }
 
-  // Reflect Y once for export, then force the exterior winding to be positive.
-  const toOutputPoint = (p) => [p[0], mesh.height - p[1], p[2]];
+  // Reflect Y and ensure that all exterior normals point away from the solid.
   let signedVolume = 0;
-  for (const triangle of triangles) {
-    const [a, b, c] = triangle.map(toOutputPoint);
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  for (let offset = 0; offset < triangles.length; offset += 9) {
+    const ax = triangles[offset], ay = mesh.height - triangles[offset + 1], az = triangles[offset + 2];
+    const bx = triangles[offset + 3], by = mesh.height - triangles[offset + 4], bz = triangles[offset + 5];
+    const cx = triangles[offset + 6], cy = mesh.height - triangles[offset + 7], cz = triangles[offset + 8];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
     const nx = uy * vz - uz * vy;
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     if (Math.hypot(nx, ny, nz) < 1e-9) {
       throw new Error("La malla 3D contiene triángulos degenerados.");
     }
-    signedVolume += (
-      a[0] * (b[1] * c[2] - b[2] * c[1]) +
-      a[1] * (b[2] * c[0] - b[0] * c[2]) +
-      a[2] * (b[0] * c[1] - b[1] * c[0])
-    ) / 6;
+    signedVolume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6;
   }
   if (!Number.isFinite(signedVolume) || Math.abs(signedVolume) < 1e-8) {
     throw new Error("La malla 3D tiene un volumen inválido.");
   }
   if (signedVolume < 0) {
-    for (const triangle of triangles) {
-      const swap = triangle[1];
-      triangle[1] = triangle[2];
-      triangle[2] = swap;
+    for (let offset = 0; offset < triangles.length; offset += 9) {
+      for (let axis = 0; axis < 3; axis++) {
+        const second = triangles[offset + 3 + axis];
+        triangles[offset + 3 + axis] = triangles[offset + 6 + axis];
+        triangles[offset + 6 + axis] = second;
+      }
     }
   }
+  mesh.triangles = new Float32Array(triangles);
 
   return mesh;
 }
@@ -1375,52 +1414,54 @@ function createWebGLRenderer(canvas) {
 
 function uploadWebGLMesh(mesh) {
   if (!webglRenderer || !mesh) return;
-  const { gl } = webglRenderer;
+  const gl = webglRenderer.gl;
   const triangles = mesh.triangles;
-  const positions = new Float32Array(triangles.length * 9);
-  const normals = new Float32Array(triangles.length * 9);
-  const colors = new Float32Array(triangles.length * 9);
-  let offset = 0;
+  const positions = new Float32Array(triangles.length);
+  const normals = new Float32Array(triangles.length);
+  const colors = new Float32Array(triangles.length);
 
-  // Y se invierte una sola vez para llevar el sistema de coordenadas de la
-  // cuadrícula QR (origen arriba) al sistema 3D estándar (Y hacia arriba).
-  const toModelPoint = (point) => [
-    point[0] - mesh.width / 2,
-    mesh.height / 2 - point[1],
-    point[2] - mesh.totalHeight / 2
-  ];
-
-  const colorForFace = (normal, averageZ) => {
-    if (normal[2] > .7) {
+  const colorForFace = (normalZ, averageZ) => {
+    if (normalZ > .7) {
       return averageZ > mesh.base + mesh.raised * .55
         ? [0.149, 0.208, 0.176]
         : [0.961, 0.953, 0.918];
     }
-    if (normal[2] < -.7) return [0.31, 0.37, 0.28];
+    if (normalZ < -.7) return [0.31, 0.37, 0.28];
     return [0.443, 0.51, 0.40];
   };
 
-  for (const triangle of triangles) {
-    const a = toModelPoint(triangle[0]);
-    const b = toModelPoint(triangle[1]);
-    const c = toModelPoint(triangle[2]);
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  for (let offset = 0; offset < triangles.length; offset += 9) {
+    const ax = triangles[offset] - mesh.width / 2;
+    const ay = mesh.height / 2 - triangles[offset + 1];
+    const az = triangles[offset + 2] - mesh.totalHeight / 2;
+    const bx = triangles[offset + 3] - mesh.width / 2;
+    const by = mesh.height / 2 - triangles[offset + 4];
+    const bz = triangles[offset + 5] - mesh.totalHeight / 2;
+    const cx = triangles[offset + 6] - mesh.width / 2;
+    const cy = mesh.height / 2 - triangles[offset + 7];
+    const cz = triangles[offset + 8] - mesh.totalHeight / 2;
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
     const nx = uy * vz - uz * vy;
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     const length = Math.hypot(nx, ny, nz) || 1;
     const normal = [nx / length, ny / length, nz / length];
-    // La altura original identifica si la cara pertenece al relieve oscuro.
-    // averageZ está centrado para la cámara, por eso no debe usarse aquí.
-    const averageHeight = (triangle[0][2] + triangle[1][2] + triangle[2][2]) / 3;
-    const color = colorForFace(normal, averageHeight);
+    const color = colorForFace(normal[2], (triangles[offset + 2] + triangles[offset + 5] + triangles[offset + 8]) / 3);
 
-    for (const point of [a, b, c]) {
-      positions.set(point, offset);
-      normals.set(normal, offset);
-      colors.set(color, offset);
-      offset += 3;
+    for (const vertexOffset of [offset, offset + 3, offset + 6]) {
+      const x = vertexOffset === offset ? ax : vertexOffset === offset + 3 ? bx : cx;
+      const y = vertexOffset === offset ? ay : vertexOffset === offset + 3 ? by : cy;
+      const z = vertexOffset === offset ? az : vertexOffset === offset + 3 ? bz : cz;
+      positions[vertexOffset] = x;
+      positions[vertexOffset + 1] = y;
+      positions[vertexOffset + 2] = z;
+      normals[vertexOffset] = normal[0];
+      normals[vertexOffset + 1] = normal[1];
+      normals[vertexOffset + 2] = normal[2];
+      colors[vertexOffset] = color[0];
+      colors[vertexOffset + 1] = color[1];
+      colors[vertexOffset + 2] = color[2];
     }
   }
 
@@ -1538,24 +1579,26 @@ function downloadStl() {
   try {
     if (!meshCache) meshCache = buildSolidTriangles();
     const triangles = meshCache.triangles;
-    if (!triangles.length) throw new Error("La malla está vacía.");
-    const buffer = new ArrayBuffer(84 + triangles.length * 50);
+    const triangleCount = triangles.length / 9;
+    if (!triangleCount || !Number.isInteger(triangleCount)) throw new Error("La malla está vacía o tiene dimensiones incorrectas.");
+    const buffer = new ArrayBuffer(84 + triangleCount * 50);
     const view = new DataView(buffer);
     new Uint8Array(buffer, 0, 32).set(new TextEncoder().encode("Toolbox Online - QR Creator 3D"));
-    view.setUint32(80, triangles.length, true);
+    view.setUint32(80, triangleCount, true);
 
-    const toStlPoint = (point) => [point[0], meshCache.height - point[1], point[2]];
     let offset = 84;
-    for (const triangle of triangles) {
-      const [a, b, c] = triangle.map(toStlPoint);
-      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    for (let i = 0; i < triangles.length; i += 9) {
+      const ax = triangles[i], ay = meshCache.height - triangles[i + 1], az = triangles[i + 2];
+      const bx = triangles[i + 3], by = meshCache.height - triangles[i + 4], bz = triangles[i + 5];
+      const cx = triangles[i + 6], cy = meshCache.height - triangles[i + 7], cz = triangles[i + 8];
+      const ux = bx - ax, uy = by - ay, uz = bz - az;
+      const vx = cx - ax, vy = cy - ay, vz = cz - az;
       const nx = uy * vz - uz * vy;
       const ny = uz * vx - ux * vz;
       const nz = ux * vy - uy * vx;
       const length = Math.hypot(nx, ny, nz);
       if (length < 1e-9) throw new Error("La geometría contiene una cara degenerada.");
-      for (const value of [nx / length, ny / length, nz / length, ...a, ...b, ...c]) {
+      for (const value of [nx / length, ny / length, nz / length, ax, ay, az, bx, by, bz, cx, cy, cz]) {
         view.setFloat32(offset, value, true);
         offset += 4;
       }
@@ -1565,7 +1608,7 @@ function downloadStl() {
     if (offset !== buffer.byteLength) throw new Error("El tamaño binario STL no coincide con el número de caras.");
 
     if (downloadBlob(new Blob([buffer], { type: "model/stl" }), getFileStem() + "-qr-3d.stl")) {
-      setStatus("Modelo STL binario generado. La malla usa módulos separados por biseles para evitar contactos diagonales no imprimibles.");
+      setStatus("Modelo STL binario generado. La malla está cerrada y lista para un laminador compatible.");
     }
   } catch (error) {
     console.error("STL generation:", error);
