@@ -1156,6 +1156,12 @@ function createWebGLRenderer(canvas) {
     if (!renderer.positionBuffer || !renderer.normalBuffer || !renderer.colorBuffer) {
       throw new Error("No se pudieron reservar los buffers gráficos.");
     }
+    if (Object.values(renderer.attributes).some((location) => location < 0)) {
+      throw new Error("El navegador no expuso todos los atributos necesarios para dibujar el modelo.");
+    }
+    if (Object.values(renderer.uniforms).some((location) => location === null)) {
+      throw new Error("El navegador no expuso todos los parámetros necesarios para dibujar el modelo.");
+    }
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -1168,12 +1174,20 @@ function createWebGLRenderer(canvas) {
       event.preventDefault();
       stopAnimationLoop();
       webglRenderer = null;
-      setStatus("La vista 3D perdió el contexto gráfico. Recuperando el renderizado…", true);
+      show2DPreviewFallback();
+      setStatus("La vista 3D perdió el contexto gráfico. Se muestra el QR 2D mientras el navegador la recupera.", true);
     });
     canvas.addEventListener("webglcontextrestored", () => {
       webglRenderer = null;
-      render3D();
-      if (autoRotateEnabled) startAnimationLoop();
+      if (render3D()) {
+        $("qrCard").classList.add("hidden");
+        $("preview3dPanel").classList.remove("hidden");
+        setStatus("La vista 3D se recuperó correctamente.");
+        if (autoRotateEnabled) startAnimationLoop();
+      } else {
+        show2DPreviewFallback();
+        setStatus("No fue posible recuperar la vista 3D. El QR 2D y el archivo STL siguen disponibles.", true);
+      }
     });
     return renderer;
   } catch (error) {
@@ -1244,7 +1258,7 @@ function uploadWebGLMesh(mesh) {
 }
 
 function render3D() {
-  if (!has3DOutput() || !currentMatrix.length) return;
+  if (!has3DOutput() || !currentMatrix.length) return false;
   if (!meshCache) meshCache = buildSolidTriangles();
 
   const canvas = $("qr3dCanvas");
@@ -1260,14 +1274,12 @@ function render3D() {
 
   if (!webglRenderer) {
     webglRenderer = createWebGLRenderer(canvas);
-    if (!webglRenderer) {
-      setStatus("Tu navegador no pudo iniciar la aceleración gráfica WebGL. El QR y el archivo STL siguen disponibles.", true);
-      return;
-    }
+    if (!webglRenderer) return false;
   }
 
   const renderer = webglRenderer;
-  const { gl } = renderer;
+  const gl = renderer.gl;
+  if (gl.isContextLost && gl.isContextLost()) return false;
   if (renderer.mesh !== meshCache) uploadWebGLMesh(meshCache);
 
   gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1297,6 +1309,7 @@ function render3D() {
   gl.uniform1f(renderer.uniforms.near, near);
   gl.uniform1f(renderer.uniforms.far, far);
   gl.drawArrays(gl.TRIANGLES, 0, renderer.vertexCount);
+  return true;
 }
 
 function startAnimationLoop() {
@@ -1334,33 +1347,42 @@ function updateRotationButton() {
 
 function downloadStl() {
   if (!has3DOutput() || !currentMatrix.length || !currentPayload) return;
-  if (!meshCache) meshCache = buildSolidTriangles();
+  try {
+    if (!meshCache) meshCache = buildSolidTriangles();
+    const triangles = meshCache.triangles;
+    if (!triangles.length) throw new Error("La malla está vacía.");
+    const buffer = new ArrayBuffer(84 + triangles.length * 50);
+    const view = new DataView(buffer);
+    new Uint8Array(buffer, 0, 32).set(new TextEncoder().encode("Toolbox Online - QR Creator 3D"));
+    view.setUint32(80, triangles.length, true);
 
-  const triangles = meshCache.triangles;
-  const buffer = new ArrayBuffer(84 + triangles.length * 50);
-  const view = new DataView(buffer);
-  new Uint8Array(buffer, 0, 32).set(new TextEncoder().encode("QR Creator - 3D QR product"));
-  view.setUint32(80, triangles.length, true);
-
-  let offset = 84;
-  for (const triangle of triangles) {
-    // Corrige el eje Y al mismo sistema espacial usado por el render 3D.
     const toStlPoint = (point) => [point[0], meshCache.height - point[1], point[2]];
-    const [a,b,c] = triangle.map(toStlPoint);
-    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
-    const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
-    const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
-    const length=Math.hypot(nx,ny,nz)||1;
-    for (const value of [nx/length,ny/length,nz/length,...a,...b,...c]) {
-      view.setFloat32(offset,value,true);
-      offset += 4;
+    let offset = 84;
+    for (const triangle of triangles) {
+      const [a, b, c] = triangle.map(toStlPoint);
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const length = Math.hypot(nx, ny, nz);
+      if (length < 1e-9) throw new Error("La geometría contiene una cara degenerada.");
+      for (const value of [nx / length, ny / length, nz / length, ...a, ...b, ...c]) {
+        view.setFloat32(offset, value, true);
+        offset += 4;
+      }
+      view.setUint16(offset, 0, true);
+      offset += 2;
     }
-    view.setUint16(offset,0,true);
-    offset += 2;
-  }
+    if (offset !== buffer.byteLength) throw new Error("El tamaño binario STL no coincide con el número de caras.");
 
-  downloadBlob(new Blob([buffer], { type: "model/stl" }), `${getFileStem()}-qr-3d.stl`);
-  setStatus("Modelo STL generado con el contenido del tipo de QR seleccionado.");
+    if (downloadBlob(new Blob([buffer], { type: "model/stl" }), getFileStem() + "-qr-3d.stl")) {
+      setStatus("Modelo STL binario generado. La malla usa módulos separados por biseles para evitar contactos diagonales no imprimibles.");
+    }
+  } catch (error) {
+    console.error("STL generation:", error);
+    setStatus("No se pudo generar un STL válido. Revisa las medidas del modelo e inténtalo de nuevo.", true);
+  }
 }
 
 $("copyUrl").addEventListener("click", async () => {
@@ -1438,7 +1460,11 @@ canvasWrap.addEventListener("lostpointercapture", () => {
 });
 
 window.addEventListener("resize", () => {
-  if (has3DOutput() && currentMatrix.length) render3D();
+  if (!has3DOutput() || !currentMatrix.length) return;
+  if (!render3D()) {
+    show2DPreviewFallback();
+    setStatus("La vista 3D no está disponible en este momento. El QR 2D y el STL siguen disponibles.", true);
+  }
 });
 
 document.addEventListener("visibilitychange", () => {
