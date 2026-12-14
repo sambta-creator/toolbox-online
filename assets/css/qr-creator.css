@@ -404,32 +404,64 @@ body{background:var(--bg);color:var(--ink);font-family:Manrope,Inter,system-ui,s
 }
 
 
-/* Ayuda rápida por tipo de contenido QR */
-.content-type-card{position:relative;min-width:0}
-.content-type-card>.content-type-option{width:100%;min-width:0}
-.content-type-help-button{
-  position:absolute;top:4px;right:4px;z-index:2;
-  display:grid;place-items:center;width:17px;height:17px;
-  padding:0;border:1px solid #cbd5c9;border-radius:50%;
-  background:#fff;color:#526451;font:700 10px/1 Arial,sans-serif;
-  cursor:pointer;box-shadow:0 1px 2px rgba(28,42,29,.08)
+/* Descripciones permanentes en las 15 modalidades QR */
+.content-type-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  align-items:stretch;
 }
-.content-type-help-button:hover,
-.content-type-help-button[aria-expanded="true"]{
-  border-color:#738873;background:#edf3eb;color:#304a36
+.content-type-option{
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:116px;
+  padding:12px 11px;
+  align-items:flex-start;
+  justify-content:flex-start;
+  text-align:left;
+  gap:7px;
+  border:1px solid #e8ece8;
+  border-radius:9px;
+  background:#fafbf9;
 }
-.content-type-help-button:focus-visible{
-  outline:2px solid #718b54;outline-offset:2px
+.content-type-option:hover{
+  border-color:#cbd6ca;
+  background:#fff;
 }
-.content-type-help-panel{
-  display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 8px;
-  margin-top:8px;padding:9px 11px;border:1px solid #e0e7de;
-  border-radius:9px;background:#f7faf5;color:#59675a;
-  font-size:10px;line-height:1.5
+.content-type-option.active{
+  border-color:#aebfae;
+  background:#f1f6ef;
 }
-.content-type-help-panel strong{color:#354738;font-size:10px;font-weight:800}
-.content-type-help-panel span{min-width:0}
+.content-type-icon{
+  font-size:16px;
+  line-height:1;
+}
+.content-type-label{
+  font-size:10px;
+  line-height:1.3;
+  text-align:left;
+}
+.content-type-description{
+  display:block;
+  width:100%;
+  min-width:0;
+  color:#788279;
+  font-size:9px;
+  font-weight:500;
+  line-height:1.5;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
 @media(max-width:600px){
-  .content-type-help-button{top:3px;right:3px;width:17px;height:17px}
-  .content-type-help-panel{margin-top:7px;padding:8px 10px;font-size:10px}
+  .content-type-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+  }
+  .content-type-option{
+    min-height:112px;
+    padding:10px 9px;
+    gap:6px;
+  }
+  .content-type-label{font-size:9px}
+  .content-type-description{font-size:8px;line-height:1.45}
 }
