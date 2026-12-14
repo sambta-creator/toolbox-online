@@ -591,3 +591,22 @@ body{background:var(--bg);color:var(--ink)}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline-color:var(--brand-yellow)
 }
+
+
+/* Logotipo QR dinámico en el encabezado */
+.brand-mark{
+  width:39px;
+  height:39px;
+  flex:0 0 39px;
+  padding:0;
+  overflow:visible;
+  background:transparent!important;
+  border-radius:0;
+  box-shadow:none!important;
+}
+.brand-mark img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}

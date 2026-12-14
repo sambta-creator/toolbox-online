@@ -21,3 +21,17 @@
 .coming-card p{font-size:12px;line-height:1.65;color:var(--muted);margin:0}
 @media(max-width:850px){.coming-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.coming-grid{grid-template-columns:1fr}}
+
+
+/* Identidad QR Creator en su tarjeta del catálogo */
+.tool-icon-logo{
+  background:transparent!important;
+  padding:0;
+  border-radius:0;
+}
+.tool-icon-logo img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
