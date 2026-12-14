@@ -338,7 +338,9 @@ var qrcode = function() {
       for (var i = 0; i < dataList.length; i += 1) {
         var data = dataList[i];
         buffer.put(data.getMode(), 4);
-        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        if (data.getMode() !== QRMode.MODE_ECI) {
+          buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+        }
         data.write(buffer);
       }
 
@@ -399,6 +401,9 @@ var qrcode = function() {
       case 'Byte' :
         newData = qr8BitByte(data);
         break;
+      case 'ECI' :
+        newData = qrEci(data);
+        break;
       case 'Kanji' :
         newData = qrKanji(data);
         break;
@@ -432,7 +437,9 @@ var qrcode = function() {
           for (var i = 0; i < _dataList.length; i++) {
             var data = _dataList[i];
             buffer.put(data.getMode(), 4);
-            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            if (data.getMode() !== QRMode.MODE_ECI) {
+              buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber));
+            }
             data.write(buffer);
           }
 
@@ -825,7 +832,8 @@ var qrcode = function() {
     MODE_NUMBER :    1 << 0,
     MODE_ALPHA_NUM : 1 << 1,
     MODE_8BIT_BYTE : 1 << 2,
-    MODE_KANJI :     1 << 3
+    MODE_KANJI :     1 << 3,
+    MODE_ECI :       7
   };
 
   //---------------------------------------------------------------------
@@ -1723,6 +1731,28 @@ var qrcode = function() {
   //---------------------------------------------------------------------
   // qr8BitByte
   //---------------------------------------------------------------------
+
+  var qrEci = function(assignmentNumber) {
+
+    var assignment = Number(assignmentNumber);
+    if (!Number.isInteger(assignment) || assignment < 0 || assignment > 999999) {
+      throw 'invalid ECI assignment number:' + assignmentNumber;
+    }
+
+    var _this = {};
+    _this.getMode = function() { return QRMode.MODE_ECI; };
+    _this.getLength = function() { return 0; };
+    _this.write = function(buffer) {
+      if (assignment <= 127) {
+        buffer.put(assignment, 8);
+      } else if (assignment <= 16383) {
+        buffer.put(0x8000 | assignment, 16);
+      } else {
+        buffer.put(0xc00000 | assignment, 24);
+      }
+    };
+    return _this;
+  };
 
   var qr8BitByte = function(data) {
 
