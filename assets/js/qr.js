@@ -60,76 +60,31 @@ function normalizeUrl(value) {
 
 
 const CONTENT_TYPES = [
-{id:"url",label:"URL",icon:"↗",description:"Abre una página web o enlace normal.",note:"Puedes escribir el dominio con o sin https://.",fields:[{id:"targetUrl",label:"Dirección web",required:true,placeholder:"https://ejemplo.com"}]},
-{id:"dynamic",label:"URL dinámica",icon:"⟳",description:"Usa un enlace corto de redirección que puedas cambiar desde el servicio que lo administra.",note:"Pega la URL dinámica que ya te entregó tu proveedor. Este generador crea el QR, pero no aloja ni cambia la redirección.",fields:[{id:"dynamicUrl",label:"URL dinámica de redirección",required:true,placeholder:"https://tu-servicio.com/abc123",full:true}]},
-{id:"landing",label:"Página de destino",icon:"▣",description:"Crea un QR que abra una página de destino o landing page.",note:"La página debe estar publicada en Internet. Aquí se genera el QR que lleva a ella; no se publica una landing page automáticamente.",fields:[{id:"landingUrl",label:"URL pública de la página",required:true,placeholder:"https://ejemplo.com/mi-pagina",full:true}]},
-{id:"text",label:"Texto",icon:"≡",description:"Muestra texto directamente al escanear el código.",note:"El texto queda guardado dentro del QR. No necesitas una página web.",fields:[{id:"qrText",label:"Texto que contendrá el QR",type:"textarea",required:true,placeholder:"Escribe tu mensaje o información.",full:true}]},
-{id:"vcard",label:"vCard",icon:"▤",description:"Comparte una ficha de contacto que se puede guardar en el teléfono.",note:"Un teléfono compatible podrá reconocer los datos del contacto.",fields:[
+{id:"url",label:"URL",icon:"↗",description:"Webs, tiendas, videos, formularios y cualquier página con enlace.",note:"Puedes escribir el dominio con o sin https://.",fields:[{id:"targetUrl",label:"Dirección web",required:true,placeholder:"https://ejemplo.com"}]},
+{id:"dynamic",label:"URL dinámica",icon:"⟳",description:"Campañas y promociones: permite cambiar el destino usando un servicio externo.",note:"Pega la URL dinámica que ya te entregó tu proveedor. Este generador crea el QR, pero no aloja ni cambia la redirección.",fields:[{id:"dynamicUrl",label:"URL dinámica de redirección",required:true,placeholder:"https://tu-servicio.com/abc123",full:true}]},
+{id:"landing",label:"Página de destino",icon:"▣",description:"Promociona productos o servicios, recibe clientes y comparte formularios o reservas.",note:"La página debe estar publicada en Internet. Aquí se genera el QR que lleva a ella; no se publica una landing page automáticamente.",fields:[{id:"landingUrl",label:"URL pública de la página",required:true,placeholder:"https://ejemplo.com/mi-pagina",full:true}]},
+{id:"text",label:"Texto",icon:"≡",description:"Comparte instrucciones, horarios, datos o mensajes que se muestran sin abrir una web.",note:"El texto queda guardado dentro del QR. No necesitas una página web.",fields:[{id:"qrText",label:"Texto que contendrá el QR",type:"textarea",required:true,placeholder:"Escribe tu mensaje o información.",full:true}]},
+{id:"vcard",label:"vCard",icon:"▤",description:"Tarjeta de presentación digital con nombre, empresa, cargo, teléfono y correo.",note:"Un teléfono compatible podrá reconocer los datos del contacto.",fields:[
 {id:"vFirstName",label:"Nombre",required:true,placeholder:"Nombre"},{id:"vLastName",label:"Apellido",required:true,placeholder:"Apellido"},{id:"vOrg",label:"Empresa",placeholder:"Empresa u organización"},{id:"vTitle",label:"Cargo",placeholder:"Cargo"},{id:"vPhone",label:"Teléfono",type:"tel",placeholder:"+57 300 123 4567"},{id:"vEmail",label:"Correo electrónico",type:"email",placeholder:"persona@empresa.com"},{id:"vWebsite",label:"Página web",placeholder:"https://empresa.com",full:true},{id:"vAddress",label:"Dirección",placeholder:"Dirección física",full:true}]},
-{id:"email",label:"Correo electrónico",icon:"✉",description:"Abre la aplicación de correo con destinatario, asunto y mensaje preparados.",note:"El usuario deberá confirmar el envío desde su aplicación de correo.",fields:[
+{id:"email",label:"Correo electrónico",icon:"✉",description:"Facilita cotizaciones, consultas o atención al cliente con un correo preparado.",note:"El usuario deberá confirmar el envío desde su aplicación de correo.",fields:[
 {id:"emailTo",label:"Correo destinatario",type:"email",required:true,placeholder:"destino@ejemplo.com",full:true},{id:"emailSubject",label:"Asunto",placeholder:"Asunto del correo",full:true},{id:"emailBody",label:"Mensaje",type:"textarea",placeholder:"Escribe el mensaje...",full:true}]},
-{id:"whatsapp",label:"WhatsApp",icon:"◉",description:"Abre una conversación de WhatsApp con un número y un mensaje opcional.",note:"Incluye el indicativo del país. Ejemplo: 573001234567.",fields:[
+{id:"whatsapp",label:"WhatsApp",icon:"◉",description:"Ideal para ventas y soporte: abre un chat con tu negocio y un mensaje inicial.",note:"Incluye el indicativo del país. Ejemplo: 573001234567.",fields:[
 {id:"waPhone",label:"Número de WhatsApp",type:"tel",required:true,placeholder:"573001234567",full:true},{id:"waMessage",label:"Mensaje inicial",type:"textarea",placeholder:"Hola, quisiera más información...",full:true}]},
-{id:"wifi",label:"Wi-Fi",icon:"⌁",description:"Permite conectarse a una red Wi-Fi escaneando el QR.",note:"El tipo de seguridad y la contraseña deben coincidir con el router.",fields:[
+{id:"wifi",label:"Wi-Fi",icon:"⌁",description:"Ofrece Wi-Fi a clientes, visitantes o empleados sin que tengan que escribir la clave.",note:"El tipo de seguridad y la contraseña deben coincidir con el router.",fields:[
 {id:"wifiSsid",label:"Nombre de la red (SSID)",required:true,placeholder:"Nombre de tu Wi-Fi",full:true},{id:"wifiSecurity",label:"Seguridad",type:"select",value:"WPA",options:[["WPA","WPA / WPA2 / WPA3"],["WEP","WEP"],["nopass","Sin contraseña"]]},{id:"wifiPassword",label:"Contraseña",type:"password",placeholder:"Contraseña de la red"},{id:"wifiHidden",label:"Red oculta",type:"checkbox",full:true}]},
-{id:"phone",label:"Teléfono",icon:"☎",description:"Abre el marcador telefónico con el número indicado.",note:"La persona decide si realiza la llamada.",fields:[{id:"phoneNumber",label:"Número telefónico",type:"tel",required:true,placeholder:"+57 300 123 4567",full:true}]},
-{id:"sms",label:"SMS",icon:"▰",description:"Prepara un mensaje SMS para el número indicado.",note:"El usuario debe confirmar el envío del SMS en su teléfono.",fields:[
+{id:"phone",label:"Teléfono",icon:"☎",description:"Permite llamar a tu negocio, oficina, servicio técnico o línea de atención.",note:"La persona decide si realiza la llamada.",fields:[{id:"phoneNumber",label:"Número telefónico",type:"tel",required:true,placeholder:"+57 300 123 4567",full:true}]},
+{id:"sms",label:"SMS",icon:"▰",description:"Prepara mensajes de texto para confirmaciones, consultas o contacto rápido.",note:"El usuario debe confirmar el envío del SMS en su teléfono.",fields:[
 {id:"smsPhone",label:"Número de destino",type:"tel",required:true,placeholder:"+57 300 123 4567",full:true},{id:"smsMessage",label:"Mensaje",type:"textarea",placeholder:"Escribe el mensaje SMS...",full:true}]},
-{id:"calendar",label:"Calendario",icon:"▦",description:"Guarda los datos de un evento en formato de calendario iCalendar.",note:"Incluye fecha y hora de inicio y finalización. Un teléfono compatible podrá ofrecer agregar el evento.",fields:[
+{id:"calendar",label:"Calendario",icon:"▦",description:"Comparte citas, reuniones, reservas, clases y fechas de eventos.",note:"Incluye fecha y hora de inicio y finalización. Un teléfono compatible podrá ofrecer agregar el evento.",fields:[
 {id:"eventTitle",label:"Nombre del evento",required:true,placeholder:"Reunión, cita o evento",full:true},{id:"eventLocation",label:"Lugar",placeholder:"Dirección o lugar",full:true},{id:"eventStart",label:"Fecha y hora de inicio",type:"datetime-local",required:true},{id:"eventEnd",label:"Fecha y hora de finalización",type:"datetime-local",required:true},{id:"eventDescription",label:"Descripción",type:"textarea",placeholder:"Detalles del evento...",full:true}]},
-{id:"geo",label:"Geolocalización",icon:"◎",description:"Abre la ubicación geográfica indicada.",note:"Usa coordenadas decimales. Ejemplo: Bogotá 4.7110, -74.0721.",fields:[
+{id:"geo",label:"Geolocalización",icon:"◎",description:"Indica cómo llegar a una tienda, oficina, restaurante, evento o punto de entrega.",note:"Usa coordenadas decimales. Ejemplo: Bogotá 4.7110, -74.0721.",fields:[
 {id:"geoLat",label:"Latitud",type:"number",required:true,placeholder:"4.7110",step:"any"},{id:"geoLng",label:"Longitud",type:"number",required:true,placeholder:"-74.0721",step:"any"},{id:"geoLabel",label:"Nombre del lugar",placeholder:"Nombre o referencia",full:true}]},
-{id:"crypto",label:"Criptomonedas",icon:"₿",description:"Crea un QR con una dirección de recepción de criptomonedas.",note:"Verifica moneda, red y dirección. El QR no verifica pagos ni ejecuta transacciones.",fields:[
+{id:"crypto",label:"Criptomonedas",icon:"₿",description:"Comparte una dirección para recibir Bitcoin, Ethereum o Litecoin.",note:"Verifica moneda, red y dirección. El QR no verifica pagos ni ejecuta transacciones.",fields:[
 {id:"cryptoCurrency",label:"Criptomoneda",type:"select",value:"BTC",options:[["BTC","Bitcoin (BTC)"],["ETH","Ethereum (ETH)"],["LTC","Litecoin (LTC)"]],full:true},{id:"cryptoAddress",label:"Dirección de recepción",required:true,placeholder:"Dirección de tu billetera",full:true},{id:"cryptoAmount",label:"Cantidad (opcional)",type:"number",placeholder:"0.001",step:"any",full:true}]},
-{id:"pdf",label:"PDF",icon:"▧",description:"Crea un QR que abra un documento PDF.",note:"El archivo debe estar alojado en una dirección pública. El generador no sube ni almacena el PDF.",fields:[{id:"pdfUrl",label:"Enlace público del PDF",required:true,placeholder:"https://ejemplo.com/documento.pdf",full:true}]},
-{id:"social",label:"Redes sociales",icon:"♧",description:"Dirige a un perfil o canal de una red social.",note:"Pega el enlace completo o escribe el usuario del perfil.",fields:[
+{id:"pdf",label:"PDF",icon:"▧",description:"Comparte catálogos, menús, manuales, listas de precios o documentos PDF.",note:"El archivo debe estar alojado en una dirección pública. El generador no sube ni almacena el PDF.",fields:[{id:"pdfUrl",label:"Enlace público del PDF",required:true,placeholder:"https://ejemplo.com/documento.pdf",full:true}]},
+{id:"social",label:"Redes sociales",icon:"♧",description:"Dirige a perfiles y canales de Instagram, Facebook, TikTok, YouTube, X o LinkedIn.",note:"Pega el enlace completo o escribe el usuario del perfil.",fields:[
 {id:"socialNetwork",label:"Red social",type:"select",value:"instagram",options:[["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],["youtube","YouTube"],["x","X"],["linkedin","LinkedIn"],["telegram","Telegram"]],full:true},{id:"socialProfile",label:"Usuario o enlace del perfil",required:true,placeholder:"@usuario o https://...",full:true}]}
 ];
-
-const CONTENT_TYPE_HELP = {
-  url: "Abre una página web al escanear el código.",
-  dynamic: "Usa un enlace corto cuya redirección puedes cambiar desde tu proveedor.",
-  landing: "Lleva a una página de presentación, promoción o registro.",
-  text: "Muestra un mensaje o información sin abrir una página web.",
-  vcard: "Permite compartir tus datos y guardarlos como contacto.",
-  email: "Prepara un correo con destinatario, asunto y mensaje.",
-  whatsapp: "Abre un chat de WhatsApp con un número y un mensaje opcional.",
-  wifi: "Permite conectarse a tu red Wi‑Fi sin escribir la contraseña.",
-  phone: "Abre el marcador del teléfono con el número indicado.",
-  sms: "Prepara un mensaje de texto para enviarlo por SMS.",
-  calendar: "Comparte una cita o evento para añadirlo al calendario.",
-  geo: "Abre una ubicación a partir de sus coordenadas.",
-  crypto: "Comparte una dirección para recibir BTC, ETH o LTC.",
-  pdf: "Abre un documento PDF publicado en internet.",
-  social: "Lleva directamente a un perfil de una red social."
-};
-
-let activeTypeHelp = null;
-
-function closeContentTypeHelp() {
-  const panel = $("contentTypeHelpPanel");
-  if (panel) panel.classList.add("hidden");
-  const grid = $("contentTypeGrid");
-  if (grid) {
-    grid.querySelectorAll(".content-type-help-button").forEach((button) => {
-      button.setAttribute("aria-expanded", "false");
-    });
-  }
-  activeTypeHelp = null;
-}
-
-function toggleContentTypeHelp(type, button) {
-  const panel = $("contentTypeHelpPanel");
-  const isSameOpen = activeTypeHelp === type.id && !panel.classList.contains("hidden");
-  closeContentTypeHelp();
-  if (isSameOpen) return;
-
-  $("contentTypeHelpTitle").textContent = type.label;
-  $("contentTypeHelpText").textContent = CONTENT_TYPE_HELP[type.id] || type.description;
-  panel.classList.remove("hidden");
-  button.setAttribute("aria-expanded", "true");
-  activeTypeHelp = type.id;
-}
 
 function escapeVCard(value) {
   return String(value || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
@@ -627,13 +582,9 @@ function buildContentPayload() {
 
 function renderContentTypePicker() {
   const grid = $("contentTypeGrid");
-  closeContentTypeHelp();
   grid.innerHTML = "";
 
   CONTENT_TYPES.forEach((type) => {
-    const card = document.createElement("div");
-    card.className = "content-type-card";
-
     const selectButton = document.createElement("button");
     selectButton.type = "button";
     selectButton.className = "content-type-option";
@@ -649,33 +600,15 @@ function renderContentTypePicker() {
     label.className = "content-type-label";
     label.textContent = type.label;
 
-    selectButton.append(icon, label);
-    selectButton.addEventListener("click", () => {
-      closeContentTypeHelp();
-      setContentType(type.id);
-    });
+    const description = document.createElement("span");
+    description.className = "content-type-description";
+    description.textContent = type.description;
 
-    const helpButton = document.createElement("button");
-    helpButton.type = "button";
-    helpButton.className = "content-type-help-button";
-    helpButton.textContent = "?";
-    helpButton.setAttribute("aria-label", "¿Para qué sirve " + type.label + "?");
-    helpButton.setAttribute("aria-expanded", "false");
-    helpButton.setAttribute("aria-controls", "contentTypeHelpPanel");
-    helpButton.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleContentTypeHelp(type, helpButton);
-    });
-
-    card.append(selectButton, helpButton);
-    grid.appendChild(card);
+    selectButton.append(icon, label, description);
+    selectButton.addEventListener("click", () => setContentType(type.id));
+    grid.appendChild(selectButton);
   });
 }
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && activeTypeHelp) closeContentTypeHelp();
-});
 
 function renderContentFields(){
  const config=CONTENT_TYPES.find((item)=>item.id===currentContentType)||CONTENT_TYPES[0],container=$("contentFields");
