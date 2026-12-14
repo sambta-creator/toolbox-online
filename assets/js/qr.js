@@ -86,6 +86,51 @@ const CONTENT_TYPES = [
 {id:"socialNetwork",label:"Red social",type:"select",value:"instagram",options:[["instagram","Instagram"],["facebook","Facebook"],["tiktok","TikTok"],["youtube","YouTube"],["x","X"],["linkedin","LinkedIn"],["telegram","Telegram"]],full:true},{id:"socialProfile",label:"Usuario o enlace del perfil",required:true,placeholder:"@usuario o https://...",full:true}]}
 ];
 
+const CONTENT_TYPE_HELP = {
+  url: "Abre una página web al escanear el código.",
+  dynamic: "Usa un enlace corto cuya redirección puedes cambiar desde tu proveedor.",
+  landing: "Lleva a una página de presentación, promoción o registro.",
+  text: "Muestra un mensaje o información sin abrir una página web.",
+  vcard: "Permite compartir tus datos y guardarlos como contacto.",
+  email: "Prepara un correo con destinatario, asunto y mensaje.",
+  whatsapp: "Abre un chat de WhatsApp con un número y un mensaje opcional.",
+  wifi: "Permite conectarse a tu red Wi‑Fi sin escribir la contraseña.",
+  phone: "Abre el marcador del teléfono con el número indicado.",
+  sms: "Prepara un mensaje de texto para enviarlo por SMS.",
+  calendar: "Comparte una cita o evento para añadirlo al calendario.",
+  geo: "Abre una ubicación a partir de sus coordenadas.",
+  crypto: "Comparte una dirección para recibir BTC, ETH o LTC.",
+  pdf: "Abre un documento PDF publicado en internet.",
+  social: "Lleva directamente a un perfil de una red social."
+};
+
+let activeTypeHelp = null;
+
+function closeContentTypeHelp() {
+  const panel = $("contentTypeHelpPanel");
+  if (panel) panel.classList.add("hidden");
+  const grid = $("contentTypeGrid");
+  if (grid) {
+    grid.querySelectorAll(".content-type-help-button").forEach((button) => {
+      button.setAttribute("aria-expanded", "false");
+    });
+  }
+  activeTypeHelp = null;
+}
+
+function toggleContentTypeHelp(type, button) {
+  const panel = $("contentTypeHelpPanel");
+  const isSameOpen = activeTypeHelp === type.id && !panel.classList.contains("hidden");
+  closeContentTypeHelp();
+  if (isSameOpen) return;
+
+  $("contentTypeHelpTitle").textContent = type.label;
+  $("contentTypeHelpText").textContent = CONTENT_TYPE_HELP[type.id] || type.description;
+  panel.classList.remove("hidden");
+  button.setAttribute("aria-expanded", "true");
+  activeTypeHelp = type.id;
+}
+
 function escapeVCard(value) {
   return String(value || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
 }
@@ -580,16 +625,57 @@ function buildContentPayload() {
   return { payload, summary, caption, status };
 }
 
-function renderContentTypePicker(){
- const grid=$("contentTypeGrid");grid.innerHTML="";
- CONTENT_TYPES.forEach((type)=>{
-  const button=document.createElement("button");button.type="button";button.className="content-type-option";
-  button.dataset.contentType=type.id;button.setAttribute("aria-pressed",String(type.id===currentContentType));
-  const icon=document.createElement("span");icon.className="content-type-icon";icon.textContent=type.icon;
-  const label=document.createElement("span");label.className="content-type-label";label.textContent=type.label;
-  button.append(icon,label);button.addEventListener("click",()=>setContentType(type.id));grid.appendChild(button);
- });
+function renderContentTypePicker() {
+  const grid = $("contentTypeGrid");
+  closeContentTypeHelp();
+  grid.innerHTML = "";
+
+  CONTENT_TYPES.forEach((type) => {
+    const card = document.createElement("div");
+    card.className = "content-type-card";
+
+    const selectButton = document.createElement("button");
+    selectButton.type = "button";
+    selectButton.className = "content-type-option";
+    selectButton.dataset.contentType = type.id;
+    selectButton.setAttribute("aria-pressed", String(type.id === currentContentType));
+
+    const icon = document.createElement("span");
+    icon.className = "content-type-icon";
+    icon.textContent = type.icon;
+
+    const label = document.createElement("span");
+    label.className = "content-type-label";
+    label.textContent = type.label;
+
+    selectButton.append(icon, label);
+    selectButton.addEventListener("click", () => {
+      closeContentTypeHelp();
+      setContentType(type.id);
+    });
+
+    const helpButton = document.createElement("button");
+    helpButton.type = "button";
+    helpButton.className = "content-type-help-button";
+    helpButton.textContent = "?";
+    helpButton.setAttribute("aria-label", "¿Para qué sirve " + type.label + "?");
+    helpButton.setAttribute("aria-expanded", "false");
+    helpButton.setAttribute("aria-controls", "contentTypeHelpPanel");
+    helpButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleContentTypeHelp(type, helpButton);
+    });
+
+    card.append(selectButton, helpButton);
+    grid.appendChild(card);
+  });
 }
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && activeTypeHelp) closeContentTypeHelp();
+});
+
 function renderContentFields(){
  const config=CONTENT_TYPES.find((item)=>item.id===currentContentType)||CONTENT_TYPES[0],container=$("contentFields");
  container.innerHTML="";
