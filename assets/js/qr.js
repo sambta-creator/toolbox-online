@@ -203,16 +203,15 @@ function utf8ByteLength(value) {
 }
 
 function buildContentPayload() {
-  const read = (id) => {
+  const readRaw = (id) => {
     const element = $(id);
-    return element ? String(element.type === "checkbox" ? element.checked : element.value).trim() : "";
+    return element ? String(element.type === "checkbox" ? element.checked : element.value) : "";
   };
+  const read = (id) => readRaw(id).trim();
   const fail = (fieldId, error) => ({ error, fieldId });
   const missing = (fieldId, label) => ({
     missing: true,
-    missingLabel: label || fieldId,
-    fieldId,
-    error: "Completa este campo para generar el código QR."
+    missingLabel: label || fieldId
   });
   const config = CONTENT_TYPES.find((item) => item.id === currentContentType) || CONTENT_TYPES[0];
   for (const field of config.fields) {
@@ -238,7 +237,7 @@ function buildContentPayload() {
     case "pdf": return urlResult("pdfUrl", "Enlace al PDF");
 
     case "text": {
-      payload = read("qrText");
+      payload = readRaw("qrText");
       summary = "Texto · " + payload.length + " caracteres";
       caption = payload.length > 70 ? payload.slice(0, 67) + "…" : payload;
       status = "QR de texto listo. La información queda guardada dentro del código.";
@@ -253,8 +252,8 @@ function buildContentPayload() {
         "N:" + escapeVCard(last) + ";" + escapeVCard(first) + ";;;",
         "FN:" + escapeVCard(full)
       ];
-      if (read("vOrg")) lines.push("ORG:" + escapeVCard(read("vOrg")));
-      if (read("vTitle")) lines.push("TITLE:" + escapeVCard(read("vTitle")));
+      if (read("vOrg")) lines.push("ORG:" + escapeVCard(readRaw("vOrg")));
+      if (read("vTitle")) lines.push("TITLE:" + escapeVCard(readRaw("vTitle")));
       if (read("vPhone")) {
         const phone = normalizePhone(read("vPhone"), 7, 15);
         if (!phone) return fail("vPhone", "Escribe un teléfono válido, solo con números y separadores.");
@@ -269,7 +268,7 @@ function buildContentPayload() {
         if (!site) return fail("vWebsite", "Introduce una página web válida.");
         lines.push("URL:" + escapeVCard(site));
       }
-      if (read("vAddress")) lines.push("ADR;TYPE=WORK:;;" + escapeVCard(read("vAddress")) + ";;;;");
+      if (read("vAddress")) lines.push("ADR;TYPE=WORK:;;" + escapeVCard(readRaw("vAddress")) + ";;;;");
       lines.push("END:VCARD");
       payload = lines.join("\r\n");
       summary = full;
@@ -282,8 +281,8 @@ function buildContentPayload() {
       const to = read("emailTo");
       if (!validEmail(to)) return fail("emailTo", "Escribe un correo destinatario válido.");
       const params = [];
-      if (read("emailSubject")) params.push("subject=" + encodeURIComponent(read("emailSubject")));
-      if (read("emailBody")) params.push("body=" + encodeURIComponent(read("emailBody")));
+      if (read("emailSubject")) params.push("subject=" + encodeURIComponent(readRaw("emailSubject")));
+      if (read("emailBody")) params.push("body=" + encodeURIComponent(readRaw("emailBody")));
       payload = "mailto:" + to + (params.length ? "?" + params.join("&") : "");
       summary = to;
       caption = "Correo a " + to;
@@ -295,7 +294,7 @@ function buildContentPayload() {
       const phone = normalizePhone(read("waPhone"), 8, 15, true);
       if (!phone) return fail("waPhone", "Escribe el número internacional con indicativo. Ejemplo: +57 300 123 4567.");
       payload = "https://wa.me/" + phone.digits;
-      if (read("waMessage")) payload += "?text=" + encodeURIComponent(read("waMessage"));
+      if (read("waMessage")) payload += "?text=" + encodeURIComponent(readRaw("waMessage"));
       summary = "WhatsApp · " + phone.international;
       caption = "WhatsApp " + phone.international;
       status = "QR de WhatsApp listo. Al escanearlo se abrirá la conversación.";
@@ -303,9 +302,9 @@ function buildContentPayload() {
     }
 
     case "wifi": {
-      const ssid = read("wifiSsid");
+      const ssid = readRaw("wifiSsid");
       const security = read("wifiSecurity") || "WPA";
-      const password = read("wifiPassword");
+      const password = readRaw("wifiPassword");
       if (!["WPA", "WEP", "nopass"].includes(security)) return fail("wifiSecurity", "Selecciona un tipo de seguridad válido.");
       const ssidBytes = utf8ByteLength(ssid);
       if (!ssid || ssidBytes > 32) return fail("wifiSsid", "El nombre de la red debe tener entre 1 y 32 bytes UTF-8.");
@@ -343,7 +342,7 @@ function buildContentPayload() {
     case "sms": {
       const phone = normalizePhone(read("smsPhone"), 7, 15);
       if (!phone) return fail("smsPhone", "Escribe un teléfono válido de 7 a 15 dígitos.");
-      payload = "SMSTO:" + phone.international + ":" + read("smsMessage");
+      payload = "SMSTO:" + phone.international + ":" + readRaw("smsMessage");
       summary = "SMS · " + phone.international;
       caption = "SMS a " + phone.international;
       status = "QR de SMS listo. El mensaje deberá confirmarse en el teléfono.";
@@ -366,8 +365,8 @@ function buildContentPayload() {
         "DTSTART:" + start, "DTEND:" + end,
         "SUMMARY:" + escapeCalendar(read("eventTitle"))
       ];
-      if (read("eventLocation")) lines.push("LOCATION:" + escapeCalendar(read("eventLocation")));
-      if (read("eventDescription")) lines.push("DESCRIPTION:" + escapeCalendar(read("eventDescription")));
+      if (read("eventLocation")) lines.push("LOCATION:" + escapeCalendar(readRaw("eventLocation")));
+      if (read("eventDescription")) lines.push("DESCRIPTION:" + escapeCalendar(readRaw("eventDescription")));
       lines.push("END:VEVENT", "END:VCALENDAR");
       payload = lines.join("\r\n");
       summary = read("eventTitle");
