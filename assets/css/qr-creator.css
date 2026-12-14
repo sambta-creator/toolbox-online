@@ -467,146 +467,113 @@ body{background:var(--bg);color:var(--ink);font-family:Manrope,Inter,system-ui,s
 }
 
 
-/* Paleta institucional: verde natural + amarillo cálido, con superficies blancas */
-:root{
-  --bg:#f7f9f4;
-  --paper:#ffffff;
-  --ink:#203126;
-  --muted:#718074;
-  --line:#e4ebdf;
-  --lime:#eaf3e4;
-  --lime-dark:#c9dfbd;
-  --blue:#28613a;
-  --red:#b84c3f;
-  --shadow:none;
-  --brand-green:#2f6b3e;
-  --brand-green-dark:#245531;
-  --brand-green-soft:#edf5e9;
-  --brand-yellow:#f2c94c;
-  --brand-yellow-soft:#fff7dc;
-  --brand-yellow-line:#f0dda0;
-}
 
-/* Fondo claro y estructura principal */
+/* Identidad visual QR Creator: degradado rosa, violeta y azul con superficies blancas */
+:root{
+  --bg:#f7f8fc;
+  --paper:#ffffff;
+  --ink:#1e2135;
+  --muted:#73768b;
+  --line:#e7e8f1;
+  --lime:#f2efff;
+  --lime-dark:#e3d8fb;
+  --blue:#7044d8;
+  --red:#c34c70;
+  --shadow:0 22px 55px rgba(47,48,94,.08);
+  --brand-pink:#ed2e91;
+  --brand-violet:#913bdc;
+  --brand-blue:#2879ef;
+  --brand-gradient:linear-gradient(135deg,#ed2e91 0%,#9638d9 50%,#2879ef 100%);
+  --brand-gradient-soft:linear-gradient(135deg,#fff0f7 0%,#f6f0ff 55%,#edf5ff 100%);
+  --brand-pink-soft:#fff0f7;
+  --brand-blue-soft:#eef4ff;
+  --brand-pink-line:#f5cfe3;
+  --brand-blue-line:#d3e1ff;
+}
 body{background:var(--bg);color:var(--ink)}
 .appbar{background:#fff;border-bottom:1px solid var(--line)}
-.brand-mark{background:var(--brand-green);color:#fff}
-.brand-copy{color:#26372b}
-.brand-copy small{color:#7b8b7b}
-.header-links a{color:#405444}
-.header-links a:hover{color:var(--brand-green)}
-.header-pill{background:var(--brand-yellow-soft);border-color:var(--brand-yellow-line);color:#765c12}
-
-/* Encabezado: acento amarillo discreto y títulos verdes */
-.kicker{color:var(--brand-green);font-weight:800}
-.hero h1{color:#203b28}
-.hero h1 span{color:var(--brand-green)}
+.brand-mark{
+  width:40px;height:40px;flex:0 0 40px;padding:0;overflow:visible;
+  background:transparent!important;border-radius:0;box-shadow:none!important;
+}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.brand-copy{color:#25253b}
+.brand-copy small{color:#777b91}
+.header-links a{color:#4d5470}
+.header-links a:hover{color:var(--brand-blue)}
+.header-pill{background:var(--brand-gradient-soft);border-color:#e5dcf7;color:#6841c4}
+.kicker{color:#7846d7;font-weight:800}
+.hero h1{color:#20243a}
+.hero h1 span{
+  background:var(--brand-gradient);-webkit-background-clip:text;
+  background-clip:text;color:transparent;
+}
 .hero p{color:var(--muted)}
-.step{color:#718575}
-
-/* Paneles blancos para conservar lectura y separación visual */
+.step{color:#74758b}
 .panel{background:#fff;border-color:var(--line)}
-.panel h2{color:#263a2b}
+.panel h2{color:#272840}
 .mode-grid-three .mode-option{background:#fff;border-color:var(--line)}
-.mode-grid-three .mode-option:hover{border-color:#b9cfb5;background:#fbfdf9}
+.mode-grid-three .mode-option:hover{border-color:#d7c6f4;background:#fdfbff}
 .mode-grid-three .mode-option.active{
-  border-color:var(--brand-green);
-  background:var(--brand-green-soft);
-  box-shadow:inset 0 0 0 1px var(--brand-green)
+  border-color:#a879e4;background:var(--brand-gradient-soft);
+  box-shadow:inset 0 0 0 1px rgba(141,59,219,.18)
 }
-.mode-icon{background:#f0f5ed;color:var(--brand-green)}
-.mode-option.active .mode-icon{background:var(--brand-yellow-soft);color:#806414}
-
-/* Las quince modalidades: la amarilla identifica selección sin llenar la tarjeta */
+.mode-icon{background:#f3edff;color:#783ed3}
+.mode-option.active .mode-icon{background:#fff0f7;color:#d52c8c}
 .content-type-option{background:#fff;border-color:var(--line)}
-.content-type-option:hover{border-color:#bad0b5;background:#fbfdf9}
+.content-type-option:hover{border-color:#d5c4f3;background:#fdfbff}
 .content-type-option.active{
-  background:var(--brand-green-soft);
-  border-color:var(--brand-green);
-  box-shadow:inset 0 0 0 1px var(--brand-green)
+  background:var(--brand-gradient-soft);border-color:#a879e4;
+  box-shadow:inset 0 0 0 1px rgba(141,59,219,.18)
 }
-.content-type-icon{color:var(--brand-green)}
-.content-type-option.active .content-type-icon{color:#795d0b}
-.content-type-option.active .content-type-label{color:#254b30}
-.content-type-description{color:#758176}
-
-/* Campos de entrada blancos y foco verde */
-.content-form-heading strong{color:#263a2b}
+.content-type-icon{color:#7346d5}
+.content-type-option.active .content-type-icon{color:#d52c8c}
+.content-type-option.active .content-type-label{color:#49316f}
+.content-type-description{color:#777b90}
+.content-form-heading strong{color:#292942}
 .content-form-heading span{color:var(--muted)}
-.content-field label,.field label{color:#405444}
+.content-field label,.field label{color:#49506a}
 .content-field input,.content-field select,.content-field textarea,.field input{
-  background:#fff;border-color:#dfe8dc;color:var(--ink)
+  background:#fff;border-color:#dfe1ed;color:var(--ink)
 }
 .content-field input:focus,.content-field select:focus,.content-field textarea:focus,.field input:focus{
-  border-color:var(--brand-green);
-  box-shadow:0 0 0 3px rgba(47,107,62,.11)
+  border-color:#8c52dc;box-shadow:0 0 0 3px rgba(141,59,219,.12)
 }
-.content-field input::placeholder,.content-field textarea::placeholder,.field input::placeholder{color:#a0aaa0}
-.content-field .content-checkbox-label{color:#4d6251}
-.content-field .content-checkbox-label input{accent-color:var(--brand-green)}
-
-/* Avisos con amarillo suave, sin competir con los botones */
+.content-field input::placeholder,.content-field textarea::placeholder,.field input::placeholder{color:#a0a2b2}
+.content-field .content-checkbox-label{color:#555b74}
+.content-field .content-checkbox-label input{accent-color:#7650dc}
 .content-type-note,.notice-info{
-  background:var(--brand-yellow-soft);
-  border-color:#f3e6b8;
-  color:#665827
+  background:#fff3f9;border-color:#f5d9e8;color:#75445f
 }
-.notice-info strong{color:#4c431f}
-.physical-title{color:#2e4933}
-.physical-description{color:#788579}
-
-/* Acciones principales verdes; amarillo reservado para pequeños acentos */
-.btn-primary{background:var(--brand-green);color:#fff}
-.btn-primary:hover:not(:disabled){background:var(--brand-green-dark)}
-.btn-secondary{background:#fff;border-color:#dfe8dc;color:#36523b}
-.btn-secondary:hover:not(:disabled){border-color:#e3c65f;background:var(--brand-yellow-soft);color:#5f4b11}
+.notice-info strong{color:#59344c}
+.physical-title{color:#343451}
+.physical-description{color:#777b90}
+.btn-primary{background:var(--brand-gradient);color:#fff;border:0}
+.btn-primary:hover:not(:disabled){
+  background:linear-gradient(135deg,#d91e82 0%,#7b30c8 52%,#1e66db 100%)
+}
+.btn-secondary{background:#fff;border-color:#dfe1ed;color:#4d5270}
+.btn-secondary:hover:not(:disabled){border-color:#c6acef;background:#f7f1ff;color:#6640c5}
 .actions .btn-primary:focus-visible,.btn:focus-visible,.mode-option:focus-visible,.content-type-option:focus-visible{
-  outline:3px solid rgba(242,201,76,.55);outline-offset:2px
+  outline:3px solid rgba(150,73,220,.35);outline-offset:2px
 }
-
-/* Vista previa blanca: el propio QR mantiene su contraste original */
 .preview-panel{background:#fff}
-.preview-stage{background:#fbfcf8;border-color:#e7eee3}
+.preview-stage{background:#fbfbff;border-color:#e7e6f1}
 .qr-card{background:#fff}
-.qr-label,.qr-url{color:#788579}
+.qr-label,.qr-url{color:#797d92}
 .detail{background:#fff;border-color:var(--line)}
-.detail small{color:#89958b}
-.detail strong{color:#2c3c30}
-.empty-preview,.status-line{color:#849087}
+.detail small{color:#9295a7}
+.detail strong{color:#292941}
+.empty-preview,.status-line{color:#85889b}
 .status-line.error{color:var(--red)}
-.live{background:var(--brand-green-soft);border-color:#dce9d6;color:#45694a}
-.live:before{background:#6b9e58}
-
-/* Vista 3D y controles */
-.canvas-badge{background:var(--brand-yellow-soft);border-color:var(--brand-yellow-line);color:#715a13}
-.canvas-control{background:#fff;border-color:#dfe8dc;color:#405744}
-.canvas-control.active{background:var(--brand-green-soft);border-color:#bfd5b8;color:var(--brand-green-dark)}
-.canvas-hint{color:#819083}
-
-/* Pie de página */
-.footer{border-color:var(--line);color:#7a887c}
-.footer a{color:var(--brand-green)}
-
-/* Estados de interacción y foco accesibles */
+.live{background:#eef4ff;border-color:#d5e3ff;color:#3e61a4}
+.live:before{background:#3884ec}
+.canvas-badge{background:#fff0f7;border-color:#f3d1e5;color:#a52b70}
+.canvas-control{background:#fff;border-color:#dfe1ed;color:#49516d}
+.canvas-control.active{background:#f2efff;border-color:#d5c3f2;color:#6842c3}
+.canvas-hint{color:#85889b}
+.footer{border-color:var(--line);color:#7b7e92}
+.footer a{color:#7543d1}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
-  outline-color:var(--brand-yellow)
-}
-
-
-/* Logotipo QR dinámico en el encabezado */
-.brand-mark{
-  width:39px;
-  height:39px;
-  flex:0 0 39px;
-  padding:0;
-  overflow:visible;
-  background:transparent!important;
-  border-radius:0;
-  box-shadow:none!important;
-}
-.brand-mark img{
-  display:block;
-  width:100%;
-  height:100%;
-  object-fit:contain;
+  outline-color:#8c52dc
 }
